@@ -1,0 +1,481 @@
+import Mathlib
+-- Kernel-checked groundwork for oeis-a347756 / oeis-a347755 (not a submission file).
+-- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
+-- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear.
+
+namespace OMA.S_oeis_a347756
+noncomputable def next (l : List ℕ) : ℕ :=
+  sInf {k : ℕ | 0 < k ∧ k ∉ l ∧ k ≠ l.headD 0 + 1 ∧ Nat.gcd k (l.headD 0 + 1) ≠ 1}
+noncomputable def terms : ℕ → List ℕ
+  | 0 => [1]
+  | n + 1 => next (terms n) :: terms n
+noncomputable def mex (n : ℕ) : ℕ := sInf {k : ℕ | 0 < k ∧ k ∉ terms n}
+end OMA.S_oeis_a347756
+
+namespace OMA.L_a347756
+open OMA.S_oeis_a347756
+
+def H1 : Prop := ∀ c n : ℕ, 8 ≤ c → ¬ c.Prime → Even c → c ∉ OMA.S_oeis_a347756.terms n →
+  ∃ q : ℕ, q.Prime ∧ c < 2 * q ∧ q < c ∧
+    ∀ v ∈ OMA.S_oeis_a347756.terms n, ¬ (2 * q ≤ v + 1 ∧ q ∣ v + 1)
+
+def H2 : Prop := ∀ c n : ℕ, 9 ≤ c → ¬ c.Prime → Odd c → c ∉ OMA.S_oeis_a347756.terms n →
+  ∃ q : ℕ, q.Prime ∧ c < 2 * q ∧ q < c ∧
+    ∀ v ∈ OMA.S_oeis_a347756.terms n, ¬ (2 * q ≤ v + 1 ∧ q ∣ v + 1)
+
+
+/-- The defining property of a candidate for the next term. -/
+abbrev Cand (l : List ℕ) (k : ℕ) : Prop :=
+  0 < k ∧ k ∉ l ∧ k ≠ l.headD 0 + 1 ∧ Nat.gcd k (l.headD 0 + 1) ≠ 1
+
+lemma cand_nonempty (l : List ℕ) (hl : 0 < l.headD 0) : {k : ℕ | Cand l k}.Nonempty := by
+  set j := l.headD 0 + 1 with hj
+  obtain ⟨N, hN⟩ : ∃ N, ∀ x ∈ l, x < N := ⟨l.sum + 1, fun x hx => by
+    have := List.le_sum_of_mem hx; omega⟩
+  refine ⟨j * (N + 2), by positivity, ?_, ?_, ?_⟩
+  · intro h
+    have := hN _ h
+    have : N + 2 ≤ j * (N + 2) := Nat.le_mul_of_pos_left _ (by omega)
+    omega
+  · intro h
+    have : j * 1 < j * (N + 2) := Nat.mul_lt_mul_of_pos_left (by omega) (by omega)
+    omega
+  · rw [Nat.gcd_eq_right (Dvd.intro _ rfl)]; omega
+
+lemma next_cand (l : List ℕ) (hl : 0 < l.headD 0) : Cand l (next l) :=
+  Nat.sInf_mem (cand_nonempty l hl)
+
+lemma next_eq (l : List ℕ) (k : ℕ) (hk : Cand l k) (hmin : ∀ m < k, ¬ Cand l m) :
+    next l = k := by
+  apply le_antisymm (Nat.sInf_le hk)
+  by_contra h
+  push Not at h
+  have hne : {k : ℕ | Cand l k}.Nonempty := ⟨k, hk⟩
+  exact hmin _ h (Nat.sInf_mem hne)
+
+lemma terms_ne_nil (n : ℕ) : terms n ≠ [] := by
+  cases n <;> simp [terms]
+
+lemma terms_pos_aux : ∀ n, (∀ x ∈ terms n, 0 < x) := by
+  intro n
+  induction n with
+  | zero => simp [terms]
+  | succ n ih =>
+    have hh : 0 < (terms n).headD 0 := by
+      cases h : terms n with
+      | nil => exact absurd h (terms_ne_nil n)
+      | cons a t => simp only [List.headD_cons]; exact ih a (by simp [h])
+    intro x hx
+    simp only [terms, List.mem_cons] at hx
+    rcases hx with rfl | hx
+    · exact (next_cand _ hh).1
+    · exact ih x hx
+
+lemma head_pos (n : ℕ) : 0 < (terms n).headD 0 := by
+  cases h : terms n with
+  | nil => exact absurd h (terms_ne_nil n)
+  | cons a t => simp only [List.headD_cons]; exact terms_pos_aux n a (by simp [h])
+
+lemma head_mem (n : ℕ) : (terms n).headD 0 ∈ terms n := by
+  cases h : terms n with
+  | nil => exact absurd h (terms_ne_nil n)
+  | cons a t => simp
+
+lemma terms_mono {n m : ℕ} (h : n ≤ m) : ∀ x ∈ terms n, x ∈ terms m := by
+  induction h with
+  | refl => exact fun x hx => hx
+  | step _ ih => intro x hx; simp only [terms, List.mem_cons]; exact Or.inr (ih x hx)
+
+lemma one_mem (n : ℕ) : 1 ∈ terms n := terms_mono (Nat.zero_le n) 1 (by simp [terms])
+
+/-- A prime enters the sequence only right after a term `v` with `q ∣ v + 1` and `2q ≤ v + 1`. -/
+lemma prime_entry (q : ℕ) (hq : q.Prime) : ∀ n, q ∈ terms n →
+    ∃ v ∈ terms n, 2 * q ≤ v + 1 ∧ q ∣ v + 1 := by
+  intro n
+  induction n with
+  | zero =>
+    intro h; simp [terms] at h; subst h; exact absurd hq Nat.not_prime_one
+  | succ n ih =>
+    intro h
+    simp only [terms, List.mem_cons] at h
+    rcases h with h | h
+    · obtain ⟨_, _, hne, hg⟩ := next_cand _ (head_pos n)
+      rw [← h] at hne hg
+      set v := (terms n).headD 0
+      have hdvd : q ∣ v + 1 := by
+        rcases (Nat.coprime_or_dvd_of_prime hq (v + 1)) with hc | hd
+        · exact absurd hc hg
+        · exact hd
+      refine ⟨v, ?_, ?_, hdvd⟩
+      · simp only [terms, List.mem_cons]; exact Or.inr (head_mem n)
+      · obtain ⟨t, ht⟩ := hdvd
+        have hq2 := hq.two_le
+        rcases t with _ | _ | t
+        · omega
+        · omega
+        · rw [ht]; nlinarith
+    · obtain ⟨v, hv, h1, h2⟩ := ih h
+      exact ⟨v, by simp only [terms, List.mem_cons]; exact Or.inr hv, h1, h2⟩
+
+lemma mex_spec (n : ℕ) : 0 < mex n ∧ mex n ∉ terms n ∧ ∀ k, 0 < k → k < mex n → k ∈ terms n := by
+  have hne : {k : ℕ | 0 < k ∧ k ∉ terms n}.Nonempty := by
+    refine ⟨(terms n).sum + 1, by omega, fun h => ?_⟩
+    have := List.le_sum_of_mem h; omega
+  have hm := Nat.sInf_mem hne
+  refine ⟨hm.1, hm.2, fun k hk hlt => ?_⟩
+  by_contra hc
+  exact Nat.notMem_of_lt_sInf hlt ⟨hk, hc⟩
+
+
+lemma next_le_of (n u : ℕ) (hu0 : 0 < u) (hu : u ∉ terms n) (hj : u ≠ (terms n).headD 0 + 1)
+    (hg : Nat.gcd u ((terms n).headD 0 + 1) ≠ 1) : next (terms n) ≤ u :=
+  Nat.sInf_le ⟨hu0, hu, hj, hg⟩
+
+lemma head_succ (n : ℕ) : (terms (n + 1)).headD 0 = next (terms n) := rfl
+
+lemma head_succ_ne {k k' : ℕ} (h : k < k') :
+    (terms (k + 1)).headD 0 ≠ (terms (k' + 1)).headD 0 := by
+  intro heq
+  have hmem : (terms (k + 1)).headD 0 ∈ terms k' := terms_mono (by omega) _ (head_mem (k + 1))
+  rw [heq, head_succ] at hmem
+  exact (next_cand _ (head_pos k')).2.1 hmem
+
+/-- While an even number `E` is missing, each odd term (other than `E - 1`) is followed by a term
+at most `E`; so the number of such odd terms before time `n` is at most `E`. -/
+theorem odd_terms_le (n E : ℕ) (hE : Even E) (hE0 : 0 < E) (hEn : E ∉ terms n) :
+    ((Finset.range n).filter (fun k => Odd ((terms k).headD 0) ∧
+      (terms k).headD 0 + 1 ≠ E)).card ≤ E := by
+  set S := (Finset.range n).filter (fun k => Odd ((terms k).headD 0) ∧ (terms k).headD 0 + 1 ≠ E)
+  have hmap : ∀ k ∈ S, (terms (k + 1)).headD 0 ∈ Finset.Icc 1 E := by
+    intro k hk
+    simp only [S, Finset.mem_filter, Finset.mem_range] at hk
+    obtain ⟨hkn, hodd, hne⟩ := hk
+    have hEk : E ∉ terms k := fun h => hEn (terms_mono hkn.le E h)
+    have hle : next (terms k) ≤ E := by
+      apply next_le_of k E hE0 hEk (Ne.symm hne)
+      have h2 : 2 ∣ Nat.gcd E ((terms k).headD 0 + 1) :=
+        Nat.dvd_gcd (even_iff_two_dvd.mp hE) (even_iff_two_dvd.mp (Odd.add_one hodd))
+      intro h1; rw [h1] at h2; omega
+    rw [head_succ, Finset.mem_Icc]
+    exact ⟨(next_cand _ (head_pos k)).1, hle⟩
+  have hinj : Set.InjOn (fun k => (terms (k + 1)).headD 0) S := by
+    intro k hk k' hk' heq
+    by_contra hne
+    rcases lt_or_gt_of_ne hne with h | h
+    · exact head_succ_ne h heq
+    · exact head_succ_ne h heq.symm
+  calc S.card = (S.image (fun k => (terms (k + 1)).headD 0)).card :=
+        (Finset.card_image_of_injOn hinj).symm
+    _ ≤ (Finset.Icc 1 E).card := Finset.card_le_card (fun x hx => by
+        obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx; exact hmap k hk)
+    _ = E := by simp
+
+
+/-- Regime lemma: once every composite below `c` (and 1) is in, while `c` is still missing, any later
+term below `c` is a prime, and if `j` shares a prime factor `r` of `c` (with `r` already in), the next
+term is `c` itself or a prime dividing `j` that is below `c`. -/
+theorem regime (c n k : ℕ) (hnk : n ≤ k) (hall : ∀ d, 0 < d → d < c → ¬ d.Prime → d ∈ terms n)
+    (hc : c ∉ terms k) (hc0 : 0 < c) :
+    (next (terms k) < c → (next (terms k)).Prime ∧ next (terms k) ∣ (terms k).headD 0 + 1) ∧
+    (∀ r, r.Prime → r ∣ c → r ∈ terms k → r ∣ (terms k).headD 0 + 1 →
+      c ≠ (terms k).headD 0 + 1 →
+      next (terms k) = c ∨ (next (terms k) < c ∧ (next (terms k)).Prime ∧
+        next (terms k) ∣ (terms k).headD 0 + 1)) := by
+  obtain ⟨hpos, hnot, hne, hg⟩ := next_cand _ (head_pos k)
+  have part1 : next (terms k) < c → (next (terms k)).Prime ∧
+      next (terms k) ∣ (terms k).headD 0 + 1 := by
+    intro hlt
+    have hp : (next (terms k)).Prime := by
+      by_contra hnp
+      exact hnot (terms_mono hnk _ (hall _ hpos hlt hnp))
+    refine ⟨hp, ?_⟩
+    rcases Nat.coprime_or_dvd_of_prime hp ((terms k).headD 0 + 1) with h | h
+    · exact absurd h hg
+    · exact h
+  refine ⟨part1, ?_⟩
+  intro r hr hrc _ hrj hcj
+  have hle : next (terms k) ≤ c := by
+    apply next_le_of k c hc0 hc hcj
+    intro h1
+    have : r ∣ Nat.gcd c ((terms k).headD 0 + 1) := Nat.dvd_gcd hrc hrj
+    rw [h1] at this
+    exact hr.one_lt.ne' (Nat.dvd_one.mp this)
+  rcases hle.lt_or_eq with h | h
+  · exact Or.inr ⟨h, part1 h⟩
+  · exact Or.inl h
+
+
+
+/-- The `k`-th term of A347113 (0-indexed: `seqv 0 = 1`). -/
+noncomputable def seqv (k : ℕ) : ℕ := (terms k).headD 0
+
+lemma seqv_succ (k : ℕ) : seqv (k + 1) = next (terms k) := rfl
+
+lemma seqv_pos (k : ℕ) : 0 < seqv k := head_pos k
+
+lemma seqv_mem (k : ℕ) : seqv k ∈ terms k := head_mem k
+
+lemma mem_terms_iff (n x : ℕ) : x ∈ terms n ↔ ∃ k ≤ n, seqv k = x := by
+  constructor
+  · induction n with
+    | zero => intro h; simp [terms] at h; exact ⟨0, le_rfl, by simp [seqv, terms, h]⟩
+    | succ n ih =>
+      intro h
+      simp only [terms, List.mem_cons] at h
+      rcases h with h | h
+      · exact ⟨n + 1, le_rfl, by rw [seqv_succ, h]⟩
+      · obtain ⟨k, hk, hk'⟩ := ih h; exact ⟨k, by omega, hk'⟩
+  · rintro ⟨k, hk, rfl⟩; exact terms_mono hk _ (seqv_mem k)
+
+lemma seqv_injective : Function.Injective seqv := by
+  intro k k' h
+  by_contra hne
+  wlog hlt : k < k' generalizing k k'
+  · exact this h.symm (Ne.symm hne) (by omega)
+  obtain ⟨m, rfl⟩ : ∃ m, k' = m + 1 := ⟨k' - 1, by omega⟩
+  have hmem : seqv k ∈ terms m := terms_mono (by omega) _ (seqv_mem k)
+  rw [h, seqv_succ] at hmem
+  exact (next_cand _ (head_pos m)).2.1 hmem
+
+lemma finite_le (X : ℕ) : {k | seqv k ≤ X}.Finite := by
+  have : {k | seqv k ≤ X} ⊆ seqv ⁻¹' (Set.Iic X) := fun k hk => hk
+  exact Set.Finite.subset ((Set.finite_Iic X).preimage seqv_injective.injOn) this
+
+/-- If `u` never appears, the steps whose `j` shares a factor with `u` are finitely many. -/
+lemma finite_hits (u : ℕ) (hu0 : 0 < u) (hu : ∀ k, seqv k ≠ u) :
+    {k | Nat.gcd u (seqv k + 1) ≠ 1}.Finite := by
+  have hsub : {k | Nat.gcd u (seqv k + 1) ≠ 1} ⊆
+      (fun k => k + 1) ⁻¹' {k | seqv k ≤ u} ∪ {k | seqv k + 1 = u} := by
+    intro k hk
+    by_cases hj : seqv k + 1 = u
+    · exact Or.inr hj
+    · left
+      show seqv (k + 1) ≤ u
+      rw [seqv_succ]
+      apply next_le_of k u hu0 _ (Ne.symm hj) hk
+      intro hm; obtain ⟨i, _, hi⟩ := (mem_terms_iff k u).mp hm; exact hu i hi
+  apply Set.Finite.subset _ hsub
+  apply Set.Finite.union
+  · exact (finite_le u).preimage (fun a _ b _ h => by simpa using h)
+  · apply Set.Subsingleton.finite
+    intro a ha b hb
+    exact seqv_injective (by simp only [Set.mem_setOf_eq] at ha hb; omega)
+
+lemma chain_closed (x : ℕ → ℕ) (hx : ∀ i, x (i + 1) = 2 * x i + 1) (i : ℕ) :
+    x i + 1 = 2 ^ i * (x 0 + 1) := by
+  induction i with
+  | zero => simp
+  | succ i ih => rw [hx, pow_succ]; nlinarith
+
+/-- No infinite Cunningham chain of the first kind. -/
+lemma no_cunningham (x : ℕ → ℕ) (hx : ∀ i, x (i + 1) = 2 * x i + 1) (hp : ∀ i, (x i).Prime)
+    (h2 : x 0 ≠ 2) : False := by
+  set P := x 0 with hP
+  have hPp : P.Prime := hp 0
+  have hP3 : 3 ≤ P := by have := hPp.two_le; omega
+  have := Fact.mk hPp
+  have hc := chain_closed x hx (P - 1)
+  have hz : ((x (P - 1) : ℕ) : ZMod P) = 0 := by
+    have h1 : ((x (P - 1) + 1 : ℕ) : ZMod P) = ((2 ^ (P - 1) * (P + 1) : ℕ) : ZMod P) := by
+      rw [hc]
+    push_cast at h1
+    have h2' : (2 : ZMod P) ≠ 0 := by
+      intro h
+      have : ((2 : ℕ) : ZMod P) = 0 := by exact_mod_cast h
+      rw [ZMod.natCast_eq_zero_iff] at this
+      have := Nat.le_of_dvd (by norm_num) this; omega
+    rw [ZMod.pow_card_sub_one_eq_one h2', ZMod.natCast_self] at h1
+    simpa using h1
+  rw [ZMod.natCast_eq_zero_iff] at hz
+  rcases (hp (P - 1)).eq_one_or_self_of_dvd P hz with h | h
+  · omega
+  · have hmono : ∀ i, x 0 + i ≤ x i := by
+      intro i; induction i with
+      | zero => simp
+      | succ i ih => rw [hx]; omega
+    have := hmono (P - 1)
+    omega
+
+lemma ge_minFac_of_gcd (y j : ℕ) (hy : 0 < y) (_hj : j ≠ 1) (hg : Nat.gcd y j ≠ 1) : j.minFac ≤ y := by
+  set g := Nat.gcd y j
+  have hq := Nat.minFac_prime hg
+  have hqj : g.minFac ∣ j := (Nat.minFac_dvd g).trans (Nat.gcd_dvd_right y j)
+  have hqy : g.minFac ∣ y := (Nat.minFac_dvd g).trans (Nat.gcd_dvd_left y j)
+  exact (Nat.minFac_le_of_dvd hq.two_le hqj).trans (Nat.le_of_dvd hy hqy)
+
+/-- Every even number appears in A347113. -/
+theorem evens_appear (E : ℕ) (hE : Even E) (hE0 : 0 < E) : ∃ k, seqv k = E := by
+  by_contra hcon
+  push Not at hcon
+  -- odd terms are finitely many
+  have hodd : {k | Odd (seqv k)}.Finite := by
+    apply (finite_hits E hE0 hcon).subset
+    intro k hk
+    have h2 : 2 ∣ Nat.gcd E (seqv k + 1) :=
+      Nat.dvd_gcd (even_iff_two_dvd.mp hE) (even_iff_two_dvd.mp (Odd.add_one hk))
+    intro h1; rw [h1] at h2; omega
+  obtain ⟨T0, hT0⟩ := hodd.bddAbove
+  set T := T0 + 1
+  have hev : ∀ k, T ≤ k → Even (seqv k) := by
+    intro k hk
+    rcases Nat.even_or_odd (seqv k) with h | h
+    · exact h
+    · have := hT0 h; omega
+  set B := ∑ i ∈ Finset.range T, seqv i
+  have hB : ∀ i, i < T → seqv i ≤ B := fun i hi =>
+    Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_range.mpr hi)
+  have hbig : ∀ v, Odd v → B < v → ∀ k, seqv k ≠ v := by
+    intro v hv hvB k hk
+    by_cases hkT : k < T
+    · have := hB k hkT; omega
+    · have := hev k (by omega); rw [hk] at this
+      exact (Nat.not_even_iff_odd.mpr hv) this
+  -- each odd prime r below B divides j only finitely often
+  have hr : ∀ r, r.Prime → 3 ≤ r → {k | r ∣ seqv k + 1}.Finite := by
+    intro r hrp hr3
+    have hu0 : 0 < r * (2 * B + 1) := by positivity
+    have hunever := hbig (r * (2 * B + 1))
+      (Nat.odd_mul.mpr ⟨hrp.odd_of_ne_two (by omega), by exact odd_two_mul_add_one B⟩)
+      (by nlinarith)
+    apply (finite_hits _ hu0 hunever).subset
+    intro k hk
+    have : r ∣ Nat.gcd (r * (2 * B + 1)) (seqv k + 1) := Nat.dvd_gcd (dvd_mul_right _ _) hk
+    intro h1; rw [h1] at this; exact hrp.one_lt.ne' (Nat.dvd_one.mp this)
+  have hS4 : {k | ∃ r, r.Prime ∧ 3 ≤ r ∧ r ≤ B ∧ r ∣ seqv k + 1}.Finite := by
+    have : {k | ∃ r, r.Prime ∧ 3 ≤ r ∧ r ≤ B ∧ r ∣ seqv k + 1} ⊆
+        ⋃ r ∈ (Finset.range (B + 1)).filter (fun r => r.Prime ∧ 3 ≤ r), {k | r ∣ seqv k + 1} := by
+      intro k ⟨r, hrp, hr3, hrB, hrk⟩
+      simp only [Set.mem_iUnion, Finset.mem_filter, Finset.mem_range]
+      exact ⟨r, ⟨by omega, hrp, hr3⟩, hrk⟩
+    apply Set.Finite.subset _ this
+    apply Set.Finite.biUnion (Finset.finite_toSet _)
+    intro r hrm
+    simp only [Finset.coe_filter, Finset.mem_range, Set.mem_setOf_eq] at hrm
+    exact hr r hrm.2.1 hrm.2.2
+  obtain ⟨T4, hT4⟩ := hS4.bddAbove
+  set T3 := T + T4 + 1
+  -- from T3 on, j is prime and the next term is 2j
+  have hstep : ∀ k, T3 ≤ k → (seqv k + 1).Prime ∧ seqv (k + 1) = 2 * (seqv k + 1) := by
+    intro k hk
+    set j := seqv k + 1 with hjdef
+    have hke : Even (seqv k) := hev k (by omega)
+    have hk1e : Even (seqv (k + 1)) := hev (k + 1) (by omega)
+    have hjodd : Odd j := Even.add_one hke
+    have hj3 : 3 ≤ j := by
+      have := seqv_pos k; obtain ⟨t, ht⟩ := hke; omega
+    have hj1 : j ≠ 1 := by omega
+    set p := j.minFac
+    have hpp : p.Prime := Nat.minFac_prime hj1
+    have hpj : p ∣ j := Nat.minFac_dvd j
+    have hp2 : p ≠ 2 := by
+      intro h; rw [h] at hpj
+      exact (Nat.not_even_iff_odd.mpr hjodd) (even_iff_two_dvd.mpr hpj)
+    have hpB : B < p := by
+      by_contra hle; push Not at hle
+      have : k ∈ {k | ∃ r, r.Prime ∧ 3 ≤ r ∧ r ≤ B ∧ r ∣ seqv k + 1} :=
+        ⟨p, hpp, by have := hpp.two_le; omega, hle, hpj⟩
+      have := hT4 this; omega
+    have hpodd : Odd p := hpp.odd_of_ne_two hp2
+    have hpnever := hbig p hpodd hpB
+    have hpnot : p ∉ terms k := by
+      intro hm; obtain ⟨i, _, hi⟩ := (mem_terms_iff k p).mp hm; exact hpnever i hi
+    obtain ⟨hy0, hynot, hyne, hyg⟩ := next_cand _ (head_pos k)
+    rw [← seqv_succ] at hy0 hynot hyne hyg
+    have hyp : p ≤ seqv (k + 1) := ge_minFac_of_gcd _ _ hy0 hj1 hyg
+    have hjprime : j.Prime := by
+      by_contra hnp
+      have hpltj : p ≠ j := fun h => hnp (h ▸ hpp)
+      have hle : seqv (k + 1) ≤ p := by
+        rw [seqv_succ]
+        apply next_le_of k p hpp.pos hpnot hpltj
+        show Nat.gcd p j ≠ 1
+        rw [Nat.gcd_eq_left hpj]; exact hpp.one_lt.ne'
+      have heq : seqv (k + 1) = p := le_antisymm hle hyp
+      rw [heq] at hk1e
+      exact (Nat.not_even_iff_odd.mpr hpodd) hk1e
+    refine ⟨hjprime, ?_⟩
+    have hpj' : p = j := (Nat.Prime.eq_one_or_self_of_dvd hjprime p hpj).resolve_left hpp.one_lt.ne'
+    have h3never := hbig (3 * j) (Nat.odd_mul.mpr ⟨by decide, hjodd⟩) (by omega)
+    have h3not : 3 * j ∉ terms k := by
+      intro hm; obtain ⟨i, _, hi⟩ := (mem_terms_iff k _).mp hm; exact h3never i hi
+    have hle3 : seqv (k + 1) ≤ 3 * j := by
+      rw [seqv_succ]
+      apply next_le_of k (3 * j) (by omega) h3not (by show 3 * j ≠ seqv k + 1; omega)
+      show Nat.gcd (3 * j) j ≠ 1
+      rw [Nat.gcd_eq_right (dvd_mul_left j 3)]; omega
+    have hjdvd : j ∣ seqv (k + 1) := by
+      rcases Nat.coprime_or_dvd_of_prime hjprime (seqv (k + 1)) with h | h
+      · exact absurd (Nat.Coprime.symm h) hyg
+      · exact h
+    obtain ⟨t, ht⟩ := hjdvd
+    have ht1 : t ≠ 1 := by intro h; rw [h, mul_one] at ht; exact hyne ht
+    have ht0 : t ≠ 0 := by intro h; rw [h, mul_zero] at ht; omega
+    have ht3 : t ≤ 3 := by
+      by_contra h; push Not at h
+      have : j * 4 ≤ j * t := Nat.mul_le_mul_left j h
+      omega
+    rcases (show t = 2 ∨ t = 3 by omega) with h | h
+    · rw [ht, h]; ring
+    · rw [h] at ht
+      rw [ht] at hk1e
+      exact absurd hk1e (Nat.not_even_iff_odd.mpr (Nat.odd_mul.mpr ⟨hjodd, by decide⟩))
+  -- the chain j, 2j+1, 4j+3, ... would be prime forever
+  apply no_cunningham (fun i => seqv (T3 + i) + 1)
+  · intro i
+    have := (hstep (T3 + i) (by omega)).2
+    simp only [show T3 + (i + 1) = T3 + i + 1 by omega, this]
+  · intro i; exact (hstep (T3 + i) (by omega)).1
+  · simp only [Nat.add_zero]
+    have := hev T3 (by omega)
+    intro h
+    have h1 : seqv T3 = 1 := by omega
+    rw [h1] at this; exact (by decide : ¬ Even 1) this
+
+/-- Every positive integer appears in A347113 (so A347113 is a permutation of the positive
+integers; injectivity is `seqv_injective`). -/
+theorem all_appear (m : ℕ) (hm : 0 < m) : ∃ k, seqv k = m := by
+  rcases Nat.lt_or_ge m 2 with h1 | h2
+  · exact ⟨0, by simp [seqv, terms]; omega⟩
+  set r := m.minFac
+  have hrp : r.Prime := Nat.minFac_prime (by omega)
+  have hrm : r ∣ m := Nat.minFac_dvd m
+  by_cases hr2 : r = 2
+  · exact evens_appear m (even_iff_two_dvd.mpr (hr2 ▸ hrm)) hm
+  by_contra hcon
+  push Not at hcon
+  have hfin := finite_hits m hm hcon
+  have hrodd : Odd r := hrp.odd_of_ne_two hr2
+  -- even numbers v_t = r (2t+1) - 1 all appear, and each is followed by a hit
+  have hv : ∀ t : ℕ, ∃ k, seqv k = r * (2 * t + 1) - 1 := by
+    intro t
+    apply evens_appear
+    · obtain ⟨s, hs⟩ := hrodd
+      refine ⟨r * t + s, ?_⟩
+      rw [hs]; ring_nf; omega
+    · have := hrp.two_le
+      have : r ≤ r * (2 * t + 1) := Nat.le_mul_of_pos_right _ (by omega)
+      omega
+  choose K hK using hv
+  have hKinj : Function.Injective K := by
+    intro t t' h
+    have := congrArg seqv h
+    rw [hK, hK] at this
+    have hr2' := hrp.two_le
+    have h1 : r * (2 * t + 1) = r * (2 * t' + 1) := by
+      have := Nat.mul_le_mul_left r (show 1 ≤ 2 * t + 1 by omega)
+      have := Nat.mul_le_mul_left r (show 1 ≤ 2 * t' + 1 by omega)
+      omega
+    have := Nat.eq_of_mul_eq_mul_left hrp.pos h1
+    omega
+  have hsub : Set.range K ⊆ {k | Nat.gcd m (seqv k + 1) ≠ 1} := by
+    rintro _ ⟨t, rfl⟩
+    show Nat.gcd m (seqv (K t) + 1) ≠ 1
+    rw [hK]
+    have : r ∣ r * (2 * t + 1) - 1 + 1 := by
+      have := hrp.two_le
+      rw [Nat.sub_add_cancel (by nlinarith)]; exact dvd_mul_right _ _
+    have h := Nat.dvd_gcd hrm this
+    intro h1; rw [h1] at h; exact hrp.one_lt.ne' (Nat.dvd_one.mp h)
+  exact Set.infinite_range_of_injective hKinj (hfin.subset hsub)
+
+end OMA.L_a347756
