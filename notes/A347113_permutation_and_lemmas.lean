@@ -3,7 +3,7 @@ import Mathlib
 -- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
 -- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear,
 -- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier, prime_doubling, hi_le, even_growth,
--- frontier_upper, even_frontier_odd_block, frontier_sharp, exceptional_runs.
+-- frontier_upper, even_frontier_odd_block, frontier_sharp, exceptional_runs, mex_budget.
 
 namespace OMA.S_oeis_a347756
 noncomputable def next (l : List ℕ) : ℕ :=
@@ -1086,6 +1086,49 @@ theorem exceptional_runs (N c : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) :
     omega
   have hsplit := Finset.card_filter_add_card_filter_not (s := Q) (fun q => 3 * q = 2 * c + 1)
   change Q2.card + Q1.card = Q.card at hsplit
+  omega
+
+/-- Composite-mex budget. If the mex at time `N` is `c ≥ 4`, then the primes in `(2c/3, c)` number at
+most `1 + R + C`, where `R` counts the ends (before `N`) of runs of length at least two above `c`, and `C` counts steps
+from a term `w < c` to a term above `c` for which `w + 1` is composite or `2(w + 1)` was already used. -/
+theorem mex_budget (N c : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) :
+    ((Finset.range c).filter (fun q => q.Prime ∧ 2 * c < 3 * q)).card ≤ 1 +
+      ((Finset.range N).filter (fun k => 1 ≤ k ∧ c < seqv (k - 1) ∧ c < seqv k ∧ seqv (k + 1) < c)).card +
+      ((Finset.range N).filter (fun k => 1 ≤ k ∧ seqv (k - 1) < c ∧ c < seqv k ∧
+        (¬ (seqv (k - 1) + 1).Prime ∨ 2 * (seqv (k - 1) + 1) ∈ terms (k - 1)))).card := by
+  have h1 := exceptional_runs N c hc4 hmex
+  obtain ⟨_, hcN, _⟩ := mex_spec N
+  rw [hmex] at hcN
+  set X := (Finset.range N).filter (fun k => c < seqv k ∧ seqv (k + 1) < c ∧
+        ¬ (1 ≤ k ∧ seqv (k - 1) < c ∧ seqv k = 2 * (seqv (k - 1) + 1)))
+  set B := (Finset.range N).filter (fun k => 1 ≤ k ∧ c < seqv (k - 1) ∧ c < seqv k ∧ seqv (k + 1) < c)
+  set C := (Finset.range N).filter (fun k => 1 ≤ k ∧ seqv (k - 1) < c ∧ c < seqv k ∧
+        (¬ (seqv (k - 1) + 1).Prime ∨ 2 * (seqv (k - 1) + 1) ∈ terms (k - 1)))
+  have hsub : X ⊆ B ∪ C := by
+    intro k hk
+    simp only [X, Finset.mem_filter, Finset.mem_range] at hk
+    obtain ⟨hkN, hck, hdown, hnd⟩ := hk
+    have hk1 : 1 ≤ k := by
+      by_contra h0
+      have : k = 0 := by omega
+      subst this
+      simp [seqv, terms] at hck
+      omega
+    obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by omega⟩
+    simp only [Nat.add_sub_cancel] at hnd
+    have hcm : c ∉ terms m := fun h => hcN (terms_mono (by omega) c h)
+    have hne : seqv m ≠ c := fun h => hcm (h ▸ seqv_mem m)
+    simp only [B, C, Finset.mem_union, Finset.mem_filter, Finset.mem_range, Nat.add_sub_cancel]
+    rcases lt_or_gt_of_ne hne with hlt | hgt
+    · right
+      refine ⟨hkN, by omega, hlt, hck, ?_⟩
+      by_contra hcon
+      push Not at hcon
+      have := prime_doubling m hcon.1 hcon.2
+      exact hnd ⟨by omega, hlt, this⟩
+    · left; exact ⟨hkN, by omega, hgt, hck, hdown⟩
+  have h2 : X.card ≤ B.card + C.card :=
+    (Finset.card_le_card hsub).trans (Finset.card_union_le _ _)
   omega
 
 end OMA.L_a347756
