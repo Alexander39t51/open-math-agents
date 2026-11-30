@@ -1,13 +1,15 @@
 import Mathlib
 -- Kernel-checked groundwork for oeis-a347756 / oeis-a347755 (not a submission file).
 -- Copies the statement definitions; namespace OMA.L_a347756. All theorems use only the axioms
--- propext, Classical.choice, Quot.sound.
--- Headline: conj_of_growth. The conjecture (mex is 1 or prime) follows from the small cases
--- (mex <= 187) together with the growth bound "every composite c > 187 appears by index growthIndex c",
--- where growthIndex c = c - 4 + #primes(c/2,c] + #primes(c/2,c) - #{q prime in (c/2,c): 3q <= 2c+1},
--- about c + (5/6) c / log c. Proof: mex_late (a composite mex c is reached only after that index,
--- because 1..c-1, the doublings 2P of primes P in (c/2,c], and the trigger terms of primes in (c/2,c)
--- must all be used). Numerically the growth bound holds for every composite 187 < c < 3e7.
+-- propext, Classical.choice, Quot.sound. The whole file compiles.
+-- Headline results:
+--  * conj_of_growth: the conjecture follows from the small cases (mex <= 187) and the growth bound
+--    "every composite c > 187 appears by index growthIndex c ~ c + (5/6) c / log c" (via mex_late).
+--  * mex_chain / mex_chain_tol: if mex N = c and c <= M < 2c - 1, then
+--    #primes in ((M+1)/2, c) <= #{P in (M/2, M+1] : P, 2P+1 prime} + #{q : q, (3q-1)/2 prime}
+--      + #{non-doubling terms above M among the first N+1 terms}.
+--    With Brun's sieve this reduces the conjecture to a first-order statement: before c appears,
+--    only o(c/log c) non-doubling terms exceed (1+delta) c, for some delta < 1.
 -- Other results: prime_entry, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear
 -- (permutation), even_frontier, even_growth, frontier_upper, frontier_sharp, exceptional_runs,
 -- mex_budget, mex_budget_sg, mex_ahead, even_case, mex_case_K.
@@ -2527,5 +2529,366 @@ theorem conj_of_growth (hsmall : ∀ n, mex n ≤ 187 → mex n = 1 ∨ (mex n).
   · right
     by_contra hp
     exact mex_ne_of_growth (mex n) (by omega) (hgrow (mex n) (by omega) hp) n rfl
+
+/-- First-order reduction. Suppose `mex N = c ≥ 4` and every term above `M` among the first `N + 1`
+terms is a prime doubling, where `c ≤ M` and `M + 1 < 2c`. Then every prime `q ∈ ((M+1)/2, c)` was
+triggered at the end of a doubling chain starting below `M`, so
+`#primes in ((M+1)/2, c) ≤ #{P ∈ (M/2, M+1] : P, 2P+1 prime} + #{q ∈ ((M+1)/2, c) : q, (3q-1)/2 prime}`.
+Both counts on the right are `O(c / log² c)` by Brun's sieve, while the left is about
+`(1 - (M/c)/2) c / log c`. -/
+theorem mex_chain (N c M : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) (hcM : c ≤ M) (hM2 : M + 1 < 2 * c)
+    (hND : ∀ k, 1 ≤ k → k ≤ N → M < seqv k →
+      (seqv (k - 1) + 1).Prime ∧ seqv k = 2 * (seqv (k - 1) + 1)) :
+    ((Finset.range c).filter (fun q => q.Prime ∧ M + 1 < 2 * q)).card ≤
+      ((Finset.range (M + 2)).filter (fun P => P.Prime ∧ (2 * P + 1).Prime ∧ M < 2 * P)).card +
+      ((Finset.range c).filter (fun q => q.Prime ∧ M + 1 < 2 * q ∧ ((3 * q - 1) / 2).Prime)).card := by
+  classical
+  obtain ⟨_, hcN, hlow⟩ := mex_spec N
+  rw [hmex] at hcN hlow
+  set Q := (Finset.range c).filter (fun q => q.Prime ∧ M + 1 < 2 * q)
+  set SG := (Finset.range (M + 2)).filter (fun P => P.Prime ∧ (2 * P + 1).Prime ∧ M < 2 * P)
+  set Q3 := (Finset.range c).filter (fun q => q.Prime ∧ M + 1 < 2 * q ∧ ((3 * q - 1) / 2).Prime)
+  -- trigger index of each q
+  have htrig : ∀ q ∈ Q, ∃ k < N, seqv (k + 1) = q ∧ M < seqv k ∧ q ∣ seqv k + 1 ∧
+      q ≠ seqv k + 1 := by
+    intro q hq
+    simp only [Q, Finset.mem_filter, Finset.mem_range] at hq
+    obtain ⟨hqc, hqp, hq2⟩ := hq
+    obtain ⟨i, hi, hiq⟩ := (mem_terms_iff N q).mp (hlow q hqp.pos hqc)
+    rcases i with _ | k
+    · simp [seqv, terms] at hiq
+      rw [← hiq] at hqp
+      exact absurd hqp Nat.not_prime_one
+    obtain ⟨_, _, hne, hg⟩ := next_cand _ (head_pos k)
+    have hne' : seqv (k + 1) ≠ seqv k + 1 := hne
+    have hg' : Nat.gcd (seqv (k + 1)) (seqv k + 1) ≠ 1 := hg
+    rw [hiq] at hne' hg'
+    have hdvd : q ∣ seqv k + 1 := by
+      rcases Nat.coprime_or_dvd_of_prime hqp (seqv k + 1) with h | h
+      · exact absurd h hg'
+      · exact h
+    obtain ⟨m, hm⟩ := hdvd
+    have hm2 : 2 ≤ m := by
+      rcases m with _ | _ | m
+      · omega
+      · rw [zero_add, mul_one] at hm; exact absurd hm.symm hne'
+      · omega
+    have : q * 2 ≤ q * m := Nat.mul_le_mul_left q hm2
+    exact ⟨k, by omega, hiq, by omega, ⟨m, hm⟩, hne'⟩
+  choose! Kq hKqN hKq hKqM hKqd hKqne using htrig
+  -- start of the chain above `M` ending at the trigger
+  have hstart : ∀ q ∈ Q, ∃ s, 1 ≤ s ∧ s ≤ Kq q ∧ seqv (s - 1) ≤ M ∧
+      (∀ m, s ≤ m → m ≤ Kq q → M < seqv m) := by
+    intro q hq
+    have hexr : ∃ s, s ≤ Kq q ∧ ∀ m, s ≤ m → m ≤ Kq q → M < seqv m :=
+      ⟨Kq q, le_rfl, fun m h1 h2 => by rw [show m = Kq q by omega]; exact hKqM q hq⟩
+    have hs : Nat.find hexr ≤ Kq q ∧ ∀ m, Nat.find hexr ≤ m → m ≤ Kq q → M < seqv m :=
+      Nat.find_spec hexr
+    have hs1 : 1 ≤ Nat.find hexr := by
+      by_contra h0
+      have : Nat.find hexr = 0 := by omega
+      have := hs.2 0 (by omega) (by omega)
+      simp [seqv, terms] at this
+      omega
+    have hprev : seqv (Nat.find hexr - 1) ≤ M := by
+      have hmin := Nat.find_min hexr (show Nat.find hexr - 1 < Nat.find hexr by omega)
+      push Not at hmin
+      obtain ⟨m, hm1, hm2, hm3⟩ := hmin (by omega)
+      have hm : m = Nat.find hexr - 1 := by
+        by_contra hm
+        have := hs.2 m (by omega) hm2
+        omega
+      rw [← hm]; exact hm3
+    exact ⟨Nat.find hexr, hs1, hs.1, hprev, hs.2⟩
+  choose! St hSt using hstart
+  -- every step of the chain is a prime doubling
+  have hdbl : ∀ q ∈ Q, ∀ m, St q ≤ m → m ≤ Kq q →
+      (seqv (m - 1) + 1).Prime ∧ seqv m = 2 * (seqv (m - 1) + 1) := by
+    intro q hq m h1 h2
+    obtain ⟨hs1, _, _, hrun⟩ := hSt q hq
+    exact hND m (by omega) (by have := hKqN q hq; omega) (hrun m h1 h2)
+  -- distinct primes have distinct chain starts
+  have hsep : ∀ a ∈ Q, ∀ b ∈ Q, St a = St b → a = b := by
+    intro a ha b hb hs
+    rcases lt_trichotomy (Kq a) (Kq b) with hlt | heq | hgt
+    · exfalso
+      have h1 := (hSt b hb).2.2.2 (Kq a + 1) (by have := (hSt a ha).2.1; omega) (by omega)
+      rw [hKq a ha] at h1
+      have := (Finset.mem_filter.mp ha).1
+      simp only [Finset.mem_range] at this
+      omega
+    · rw [← hKq a ha, ← hKq b hb, heq]
+    · exfalso
+      have h1 := (hSt a ha).2.2.2 (Kq b + 1) (by have := (hSt b hb).2.1; omega) (by omega)
+      rw [hKq b hb] at h1
+      have := (Finset.mem_filter.mp hb).1
+      simp only [Finset.mem_range] at this
+      omega
+  -- split by the chain length
+  set Q1 := Q.filter (fun q => St q = Kq q)
+  set Q2 := Q.filter (fun q => St q ≠ Kq q)
+  have hQ1 : Q1 ⊆ Q3 := by
+    intro q hq
+    have hqQ := (Finset.mem_filter.mp hq).1
+    have heq := (Finset.mem_filter.mp hq).2
+    obtain ⟨hs1, _, hprev, _⟩ := hSt q hqQ
+    obtain ⟨hP, hd⟩ := hdbl q hqQ (Kq q) (by omega) le_rfl
+    have hqQ' := hqQ
+    simp only [Q, Finset.mem_filter, Finset.mem_range] at hqQ'
+    obtain ⟨hqc, hqp, hq2⟩ := hqQ'
+    obtain ⟨s, hs⟩ := hKqd q hqQ
+    have hne := hKqne q hqQ
+    rw [heq] at hprev
+    rw [hd] at hs hne
+    -- `2P + 1 = s q` with `s` odd and `3 ≤ s < 4`
+    have hs0 : s ≠ 0 := by rintro rfl; rw [mul_zero] at hs; omega
+    have hs1' : s ≠ 1 := by rintro rfl; rw [mul_one] at hs; exact hne hs.symm
+    have hs2 : s ≠ 2 := by rintro rfl; omega
+    have hs4 : s < 4 := by
+      by_contra h
+      have : q * 4 ≤ q * s := Nat.mul_le_mul_left q (by omega)
+      omega
+    have hs3 : s = 3 := by omega
+    rw [hs3] at hs
+    simp only [Q3, Finset.mem_filter, Finset.mem_range]
+    refine ⟨hqc, hqp, hq2, ?_⟩
+    have : (3 * q - 1) / 2 = seqv (Kq q - 1) + 1 := by omega
+    rw [this]; exact hP
+  have hQ2 : Q2.card ≤ SG.card := by
+    have hmap : ∀ q ∈ Q2, seqv (St q - 1) + 1 ∈ SG := by
+      intro q hq
+      have hqQ := (Finset.mem_filter.mp hq).1
+      have hne := (Finset.mem_filter.mp hq).2
+      obtain ⟨hs1, hsk, hprev, hrun⟩ := hSt q hqQ
+      obtain ⟨hP, hd⟩ := hdbl q hqQ (St q) le_rfl hsk
+      obtain ⟨hP2, hd2⟩ := hdbl q hqQ (St q + 1) (by omega) (by omega)
+      have hM1 := hrun (St q) le_rfl hsk
+      simp only [Nat.add_sub_cancel] at hP2 hd2
+      simp only [SG, Finset.mem_filter, Finset.mem_range]
+      refine ⟨by omega, hP, ?_, by omega⟩
+      rw [hd] at hP2
+      have : 2 * (seqv (St q - 1) + 1) + 1 = 2 * (seqv (St q - 1) + 1) + 1 := rfl
+      exact hP2
+    have hinj : Set.InjOn (fun q => seqv (St q - 1) + 1) Q2 := by
+      intro a ha b hb h
+      have haQ := (Finset.mem_filter.mp ha).1
+      have hbQ := (Finset.mem_filter.mp hb).1
+      have h' : seqv (St a - 1) = seqv (St b - 1) := by
+        have : seqv (St a - 1) + 1 = seqv (St b - 1) + 1 := h
+        omega
+      have hss := seqv_injective h'
+      have ha1 := (hSt a haQ).1
+      have hb1 := (hSt b hbQ).1
+      exact hsep a haQ b hbQ (by omega)
+    calc Q2.card = (Q2.image (fun q => seqv (St q - 1) + 1)).card :=
+          (Finset.card_image_of_injOn hinj).symm
+      _ ≤ SG.card := Finset.card_le_card (fun x hx => by
+          obtain ⟨q, hq, rfl⟩ := Finset.mem_image.mp hx; exact hmap q hq)
+  have hsplit := Finset.card_filter_add_card_filter_not (s := Q) (fun q => St q = Kq q)
+  change Q1.card + Q2.card = Q.card at hsplit
+  have := Finset.card_le_card hQ1
+  omega
+
+/-- Tolerant first-order reduction (no hypothesis on the sequence): if `mex N = c ≥ 4` and
+`c ≤ M`, `M + 1 < 2c`, then `#primes in ((M+1)/2, c) ≤ SG(M) + #{q : q, (3q-1)/2 prime}
++ #{non-doubling terms above M by time N}`. -/
+theorem mex_chain_tol (N c M : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) (hcM : c ≤ M) (hM2 : M + 1 < 2 * c) :
+    ((Finset.range c).filter (fun q => q.Prime ∧ M + 1 < 2 * q)).card ≤
+      ((Finset.range (M + 2)).filter (fun P => P.Prime ∧ (2 * P + 1).Prime ∧ M < 2 * P)).card +
+      ((Finset.range c).filter (fun q => q.Prime ∧ M + 1 < 2 * q ∧ ((3 * q - 1) / 2).Prime)).card +
+      ((Finset.range (N + 1)).filter (fun t => 1 ≤ t ∧ M < seqv t ∧
+        ¬ ((seqv (t - 1) + 1).Prime ∧ seqv t = 2 * (seqv (t - 1) + 1)))).card := by
+  classical
+  obtain ⟨_, hcN, hlow⟩ := mex_spec N
+  rw [hmex] at hcN hlow
+  set Q := (Finset.range c).filter (fun q => q.Prime ∧ M + 1 < 2 * q)
+  set SG := (Finset.range (M + 2)).filter (fun P => P.Prime ∧ (2 * P + 1).Prime ∧ M < 2 * P)
+  set Q3 := (Finset.range c).filter (fun q => q.Prime ∧ M + 1 < 2 * q ∧ ((3 * q - 1) / 2).Prime)
+  -- trigger index of each q
+  have htrig : ∀ q ∈ Q, ∃ k < N, seqv (k + 1) = q ∧ M < seqv k ∧ q ∣ seqv k + 1 ∧
+      q ≠ seqv k + 1 := by
+    intro q hq
+    simp only [Q, Finset.mem_filter, Finset.mem_range] at hq
+    obtain ⟨hqc, hqp, hq2⟩ := hq
+    obtain ⟨i, hi, hiq⟩ := (mem_terms_iff N q).mp (hlow q hqp.pos hqc)
+    rcases i with _ | k
+    · simp [seqv, terms] at hiq
+      rw [← hiq] at hqp
+      exact absurd hqp Nat.not_prime_one
+    obtain ⟨_, _, hne, hg⟩ := next_cand _ (head_pos k)
+    have hne' : seqv (k + 1) ≠ seqv k + 1 := hne
+    have hg' : Nat.gcd (seqv (k + 1)) (seqv k + 1) ≠ 1 := hg
+    rw [hiq] at hne' hg'
+    have hdvd : q ∣ seqv k + 1 := by
+      rcases Nat.coprime_or_dvd_of_prime hqp (seqv k + 1) with h | h
+      · exact absurd h hg'
+      · exact h
+    obtain ⟨m, hm⟩ := hdvd
+    have hm2 : 2 ≤ m := by
+      rcases m with _ | _ | m
+      · omega
+      · rw [zero_add, mul_one] at hm; exact absurd hm.symm hne'
+      · omega
+    have : q * 2 ≤ q * m := Nat.mul_le_mul_left q hm2
+    exact ⟨k, by omega, hiq, by omega, ⟨m, hm⟩, hne'⟩
+  choose! Kq hKqN hKq hKqM hKqd hKqne using htrig
+  -- start of the chain above `M` ending at the trigger
+  have hstart : ∀ q ∈ Q, ∃ s, 1 ≤ s ∧ s ≤ Kq q ∧ seqv (s - 1) ≤ M ∧
+      (∀ m, s ≤ m → m ≤ Kq q → M < seqv m) := by
+    intro q hq
+    have hexr : ∃ s, s ≤ Kq q ∧ ∀ m, s ≤ m → m ≤ Kq q → M < seqv m :=
+      ⟨Kq q, le_rfl, fun m h1 h2 => by rw [show m = Kq q by omega]; exact hKqM q hq⟩
+    have hs : Nat.find hexr ≤ Kq q ∧ ∀ m, Nat.find hexr ≤ m → m ≤ Kq q → M < seqv m :=
+      Nat.find_spec hexr
+    have hs1 : 1 ≤ Nat.find hexr := by
+      by_contra h0
+      have : Nat.find hexr = 0 := by omega
+      have := hs.2 0 (by omega) (by omega)
+      simp [seqv, terms] at this
+      omega
+    have hprev : seqv (Nat.find hexr - 1) ≤ M := by
+      have hmin := Nat.find_min hexr (show Nat.find hexr - 1 < Nat.find hexr by omega)
+      push Not at hmin
+      obtain ⟨m, hm1, hm2, hm3⟩ := hmin (by omega)
+      have hm : m = Nat.find hexr - 1 := by
+        by_contra hm
+        have := hs.2 m (by omega) hm2
+        omega
+      rw [← hm]; exact hm3
+    exact ⟨Nat.find hexr, hs1, hs.1, hprev, hs.2⟩
+  choose! St hSt using hstart
+  -- distinct primes have distinct chain starts
+  have hsep : ∀ a ∈ Q, ∀ b ∈ Q, St a = St b → a = b := by
+    intro a ha b hb hs
+    rcases lt_trichotomy (Kq a) (Kq b) with hlt | heq | hgt
+    · exfalso
+      have h1 := (hSt b hb).2.2.2 (Kq a + 1) (by have := (hSt a ha).2.1; omega) (by omega)
+      rw [hKq a ha] at h1
+      have := (Finset.mem_filter.mp ha).1
+      simp only [Finset.mem_range] at this
+      omega
+    · rw [← hKq a ha, ← hKq b hb, heq]
+    · exfalso
+      have h1 := (hSt a ha).2.2.2 (Kq b + 1) (by have := (hSt b hb).2.1; omega) (by omega)
+      rw [hKq b hb] at h1
+      have := (Finset.mem_filter.mp hb).1
+      simp only [Finset.mem_range] at this
+      omega
+  set F := (Finset.range (N + 1)).filter (fun t => 1 ≤ t ∧ M < seqv t ∧
+        ¬ ((seqv (t - 1) + 1).Prime ∧ seqv t = 2 * (seqv (t - 1) + 1)))
+  set QF := Q.filter (fun q => ∃ m, St q ≤ m ∧ m ≤ Kq q ∧
+    ¬ ((seqv (m - 1) + 1).Prime ∧ seqv m = 2 * (seqv (m - 1) + 1)))
+  set QD := Q.filter (fun q => ¬ ∃ m, St q ≤ m ∧ m ≤ Kq q ∧
+    ¬ ((seqv (m - 1) + 1).Prime ∧ seqv m = 2 * (seqv (m - 1) + 1)))
+  have hQF : QF.card ≤ F.card := by
+    have hex : ∀ q ∈ QF, ∃ m, St q ≤ m ∧ m ≤ Kq q ∧
+        ¬ ((seqv (m - 1) + 1).Prime ∧ seqv m = 2 * (seqv (m - 1) + 1)) :=
+      fun q hq => (Finset.mem_filter.mp hq).2
+    choose! I hI1 hI2 hI3 using hex
+    have hinj : Set.InjOn I QF := by
+      intro a ha b hb h
+      have haQ := (Finset.mem_filter.mp ha).1
+      have hbQ := (Finset.mem_filter.mp hb).1
+      have h1 := hI1 a ha
+      have h2 := hI2 a ha
+      have h3 := hI1 b hb
+      have h4 := hI2 b hb
+      try simp only at h
+      rcases lt_trichotomy (Kq a) (Kq b) with hlt | heq | hgt
+      · exfalso
+        have := (hSt b hbQ).2.2.2 (Kq a + 1) (by omega) (by omega)
+        rw [hKq a haQ] at this
+        have := (Finset.mem_filter.mp haQ).1
+        simp only [Finset.mem_range] at this
+        omega
+      · rw [← hKq a haQ, ← hKq b hbQ, heq]
+      · exfalso
+        have := (hSt a haQ).2.2.2 (Kq b + 1) (by omega) (by omega)
+        rw [hKq b hbQ] at this
+        have := (Finset.mem_filter.mp hbQ).1
+        simp only [Finset.mem_range] at this
+        omega
+    calc QF.card = (QF.image I).card := (Finset.card_image_of_injOn hinj).symm
+      _ ≤ F.card := Finset.card_le_card (fun x hx => by
+          obtain ⟨q, hq, rfl⟩ := Finset.mem_image.mp hx
+          have hqQ := (Finset.mem_filter.mp hq).1
+          obtain ⟨hs1, _, _, hrun⟩ := hSt q hqQ
+          simp only [F, Finset.mem_filter, Finset.mem_range]
+          exact ⟨by have := hI2 q hq; have := hKqN q hqQ; omega, by have := hI1 q hq; omega,
+            hrun _ (hI1 q hq) (hI2 q hq), hI3 q hq⟩)
+  have hdbl : ∀ q ∈ QD, ∀ m, St q ≤ m → m ≤ Kq q →
+      (seqv (m - 1) + 1).Prime ∧ seqv m = 2 * (seqv (m - 1) + 1) := by
+    intro q hq m h1 h2
+    by_contra hcon
+    exact (Finset.mem_filter.mp hq).2 ⟨m, h1, h2, hcon⟩
+  -- split by the chain length
+  set Q1 := QD.filter (fun q => St q = Kq q)
+  set Q2 := QD.filter (fun q => St q ≠ Kq q)
+  have hQ1 : Q1 ⊆ Q3 := by
+    intro q hq
+    have hqD := (Finset.mem_filter.mp hq).1
+    have hqQ := (Finset.mem_filter.mp hqD).1
+    have heq := (Finset.mem_filter.mp hq).2
+    obtain ⟨hs1, _, hprev, _⟩ := hSt q hqQ
+    obtain ⟨hP, hd⟩ := hdbl q hqD (Kq q) (by omega) le_rfl
+    have hqQ' := hqQ
+    simp only [Q, Finset.mem_filter, Finset.mem_range] at hqQ'
+    obtain ⟨hqc, hqp, hq2⟩ := hqQ'
+    obtain ⟨s, hs⟩ := hKqd q hqQ
+    have hne := hKqne q hqQ
+    rw [heq] at hprev
+    rw [hd] at hs hne
+    -- `2P + 1 = s q` with `s` odd and `3 ≤ s < 4`
+    have hs0 : s ≠ 0 := by rintro rfl; rw [mul_zero] at hs; omega
+    have hs1' : s ≠ 1 := by rintro rfl; rw [mul_one] at hs; exact hne hs.symm
+    have hs2 : s ≠ 2 := by rintro rfl; omega
+    have hs4 : s < 4 := by
+      by_contra h
+      have : q * 4 ≤ q * s := Nat.mul_le_mul_left q (by omega)
+      omega
+    have hs3 : s = 3 := by omega
+    rw [hs3] at hs
+    simp only [Q3, Finset.mem_filter, Finset.mem_range]
+    refine ⟨hqc, hqp, hq2, ?_⟩
+    have : (3 * q - 1) / 2 = seqv (Kq q - 1) + 1 := by omega
+    rw [this]; exact hP
+  have hQ2 : Q2.card ≤ SG.card := by
+    have hmap : ∀ q ∈ Q2, seqv (St q - 1) + 1 ∈ SG := by
+      intro q hq
+      have hqD := (Finset.mem_filter.mp hq).1
+      have hqQ := (Finset.mem_filter.mp hqD).1
+      have hne := (Finset.mem_filter.mp hq).2
+      obtain ⟨hs1, hsk, hprev, hrun⟩ := hSt q hqQ
+      obtain ⟨hP, hd⟩ := hdbl q hqD (St q) le_rfl hsk
+      obtain ⟨hP2, hd2⟩ := hdbl q hqD (St q + 1) (by omega) (by omega)
+      have hM1 := hrun (St q) le_rfl hsk
+      simp only [Nat.add_sub_cancel] at hP2 hd2
+      simp only [SG, Finset.mem_filter, Finset.mem_range]
+      refine ⟨by omega, hP, ?_, by omega⟩
+      rw [hd] at hP2
+      have : 2 * (seqv (St q - 1) + 1) + 1 = 2 * (seqv (St q - 1) + 1) + 1 := rfl
+      exact hP2
+    have hinj : Set.InjOn (fun q => seqv (St q - 1) + 1) Q2 := by
+      intro a ha b hb h
+      have haQ := (Finset.mem_filter.mp (Finset.mem_filter.mp ha).1).1
+      have hbQ := (Finset.mem_filter.mp (Finset.mem_filter.mp hb).1).1
+      have h' : seqv (St a - 1) = seqv (St b - 1) := by
+        have : seqv (St a - 1) + 1 = seqv (St b - 1) + 1 := h
+        omega
+      have hss := seqv_injective h'
+      have ha1 := (hSt a haQ).1
+      have hb1 := (hSt b hbQ).1
+      exact hsep a haQ b hbQ (by omega)
+    calc Q2.card = (Q2.image (fun q => seqv (St q - 1) + 1)).card :=
+          (Finset.card_image_of_injOn hinj).symm
+      _ ≤ SG.card := Finset.card_le_card (fun x hx => by
+          obtain ⟨q, hq, rfl⟩ := Finset.mem_image.mp hx; exact hmap q hq)
+  have hsplit := Finset.card_filter_add_card_filter_not (s := QD) (fun q => St q = Kq q)
+  change Q1.card + Q2.card = QD.card at hsplit
+  have hsplit2 := Finset.card_filter_add_card_filter_not (s := Q) (fun q => ∃ m, St q ≤ m ∧ m ≤ Kq q ∧
+    ¬ ((seqv (m - 1) + 1).Prime ∧ seqv m = 2 * (seqv (m - 1) + 1)))
+  change QF.card + QD.card = Q.card at hsplit2
+  have := Finset.card_le_card hQ1
+  omega
 
 end OMA.L_a347756
