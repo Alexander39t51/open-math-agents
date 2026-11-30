@@ -1,13 +1,16 @@
 import Mathlib
 -- Kernel-checked groundwork for oeis-a347756 / oeis-a347755 (not a submission file).
--- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
--- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear,
--- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier, prime_doubling, hi_le, even_growth,
--- frontier_upper, even_frontier_odd_block, frontier_sharp, exceptional_runs, mex_budget, mex_budget_sg,
--- even_case (even composite mex ruled out under the near-frontier hypothesis NF(D) plus a sieve inequality),
--- mex_case_K (both parities: under HK(N,K) and an unused even e <= C at time N,
---   pi(c) - pi(2c/3) <= 1 + (C-c+2) + K + (2K+2)(K+1) + SG(C) + sum_{odd p, p^2 <= 2C+3} 2(K+3)).
--- All theorems use only the axioms propext, Classical.choice, Quot.sound.
+-- Copies the statement definitions; namespace OMA.L_a347756. All theorems use only the axioms
+-- propext, Classical.choice, Quot.sound.
+-- Headline: conj_of_growth. The conjecture (mex is 1 or prime) follows from the small cases
+-- (mex <= 187) together with the growth bound "every composite c > 187 appears by index growthIndex c",
+-- where growthIndex c = c - 4 + #primes(c/2,c] + #primes(c/2,c) - #{q prime in (c/2,c): 3q <= 2c+1},
+-- about c + (5/6) c / log c. Proof: mex_late (a composite mex c is reached only after that index,
+-- because 1..c-1, the doublings 2P of primes P in (c/2,c], and the trigger terms of primes in (c/2,c)
+-- must all be used). Numerically the growth bound holds for every composite 187 < c < 3e7.
+-- Other results: prime_entry, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear
+-- (permutation), even_frontier, even_growth, frontier_upper, frontier_sharp, exceptional_runs,
+-- mex_budget, mex_budget_sg, mex_ahead, even_case, mex_case_K.
 
 namespace OMA.S_oeis_a347756
 noncomputable def next (l : List ℕ) : ℕ :=
@@ -2308,5 +2311,221 @@ theorem mex_case_K (N c C K e : ℕ) (hc : 40 < c) (hcC : c ≤ C) (hC4 : 3 * C 
   have c8 : (P.biUnion T2).card ≤ ∑ p ∈ P, (T2 p).card := Finset.card_biUnion_le
   have c9 : (Finset.Icc (c - 1) C).card = C + 1 - (c - 1) := Nat.card_Icc _ _
   omega
+
+/-- Composite-mex budget, final form: if `mex N = c ≥ 4`, then
+`π(c) − π(2c/3) ≤ 1 + SG(c) + #{i < N : seqv i > c and step i is not a prime doubling}`.
+The last count is the number of non-doubling values above `c` used before time `N`. For even `c`
+these all lie ahead of the even frontier. -/
+theorem mex_ahead (N c : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) :
+    ((Finset.range c).filter (fun q => q.Prime ∧ 2 * c < 3 * q)).card ≤ 1 +
+      ((Finset.range (c + 1)).filter (fun p => p.Prime ∧ (2 * p + 1).Prime ∧ c < 2 * p)).card +
+      ((Finset.range N).filter (fun i => 1 ≤ i ∧ c < seqv i ∧
+        ¬ ((seqv (i - 1) + 1).Prime ∧ seqv i = 2 * (seqv (i - 1) + 1)))).card := by
+  classical
+  have h := mex_budget_sg N c hc4 hmex
+  set S := (Finset.range N).filter (fun i => 1 ≤ i ∧ c < seqv i ∧ ¬ (seqv (i - 1) + 1).Prime)
+  set P := (Finset.range N).filter (fun i => 1 ≤ i ∧ c < seqv i ∧ (seqv (i - 1) + 1).Prime ∧
+        2 * (seqv (i - 1) + 1) ∈ terms (i - 1))
+  set A := (Finset.range N).filter (fun i => 1 ≤ i ∧ c < seqv i ∧
+        ¬ ((seqv (i - 1) + 1).Prime ∧ seqv i = 2 * (seqv (i - 1) + 1)))
+  have hdisj : Disjoint S P := by
+    rw [Finset.disjoint_left]
+    intro i hS hP
+    exact (Finset.mem_filter.mp hS).2.2.2 (Finset.mem_filter.mp hP).2.2.2.1
+  have hsub : S ∪ P ⊆ A := by
+    intro i hi
+    rcases Finset.mem_union.mp hi with hS | hP
+    · obtain ⟨hr, h1, hc, hnp⟩ := Finset.mem_filter.mp hS
+      exact Finset.mem_filter.mpr ⟨hr, h1, hc, fun hd => hnp hd.1⟩
+    · obtain ⟨hr, h1, hc, hp, hu⟩ := Finset.mem_filter.mp hP
+      refine Finset.mem_filter.mpr ⟨hr, h1, hc, fun hd => ?_⟩
+      obtain ⟨m, hm, hmv⟩ := (mem_terms_iff (i - 1) _).mp hu
+      rw [← hd.2] at hmv
+      have := seqv_injective hmv
+      omega
+  have hc : S.card + P.card ≤ A.card := by
+    rw [← Finset.card_union_of_disjoint hdisj]
+    exact Finset.card_le_card hsub
+  omega
+
+/-- A composite mex is reached late. If `mex N = c ≥ 4`, then the `N + 1` terms include all of
+`1, …, c − 1`, the doublings `2P` of the primes `P ∈ (c/2, c]` (all but at most one), and the trigger
+terms (all above `c`) of the primes `q ∈ (c/2, c)`. A doubling can equal a trigger only when
+`3q ≤ 2c + 1`. Hence `c + #D + #T ≤ N + 3 + #O`, where `D` = primes in `(c/2, c]`,
+`T` = primes in `(c/2, c)` and `O` = those `q ∈ T` with `3q ≤ 2c + 1`. -/
+theorem mex_late (N c : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) :
+    c + ((Finset.range (c + 1)).filter (fun P => P.Prime ∧ c < 2 * P)).card +
+      ((Finset.range c).filter (fun q => q.Prime ∧ c < 2 * q)).card ≤
+      N + 3 + ((Finset.range c).filter (fun q => q.Prime ∧ c < 2 * q ∧ 3 * q ≤ 2 * c + 1)).card := by
+  classical
+  obtain ⟨_, hcN, hlow⟩ := mex_spec N
+  rw [hmex] at hcN hlow
+  set D := (Finset.range (c + 1)).filter (fun P => P.Prime ∧ c < 2 * P)
+  set T := (Finset.range c).filter (fun q => q.Prime ∧ c < 2 * q)
+  set O := (Finset.range c).filter (fun q => q.Prime ∧ c < 2 * q ∧ 3 * q ≤ 2 * c + 1)
+  set V := (Finset.range (N + 1)).image seqv
+  have hV : V.card = N + 1 := by
+    rw [Finset.card_image_of_injective _ seqv_injective, Finset.card_range]
+  have hmemV : ∀ x, x ∈ terms N → x ∈ V := by
+    intro x hx
+    obtain ⟨k, hk, hkv⟩ := (mem_terms_iff N x).mp hx
+    exact Finset.mem_image.mpr ⟨k, Finset.mem_range.mpr (by omega), hkv⟩
+  -- trigger terms
+  have htrig : ∀ q ∈ T, ∃ k < N, seqv (k + 1) = q ∧ c < seqv k ∧ q ∣ seqv k + 1 := by
+    intro q hq
+    simp only [T, Finset.mem_filter, Finset.mem_range] at hq
+    obtain ⟨hqc, hqp, hq2⟩ := hq
+    obtain ⟨i, hi, hiq⟩ := (mem_terms_iff N q).mp (hlow q hqp.pos hqc)
+    rcases i with _ | k
+    · simp [seqv, terms] at hiq
+      rw [← hiq] at hqp
+      exact absurd hqp Nat.not_prime_one
+    obtain ⟨_, _, hne, hg⟩ := next_cand _ (head_pos k)
+    have hne' : seqv (k + 1) ≠ seqv k + 1 := hne
+    have hg' : Nat.gcd (seqv (k + 1)) (seqv k + 1) ≠ 1 := hg
+    rw [hiq] at hne' hg'
+    have hdvd : q ∣ seqv k + 1 := by
+      rcases Nat.coprime_or_dvd_of_prime hqp (seqv k + 1) with h | h
+      · exact absurd h hg'
+      · exact h
+    obtain ⟨m, hm⟩ := hdvd
+    have hm2 : 2 ≤ m := by
+      rcases m with _ | _ | m
+      · omega
+      · rw [zero_add, mul_one] at hm; exact absurd hm.symm hne'
+      · omega
+    have h2 : q * 2 ≤ q * m := Nat.mul_le_mul_left q hm2
+    have hkc : seqv k ≠ c := fun h => hcN (terms_mono (show k ≤ N by omega) c (h ▸ seqv_mem k))
+    exact ⟨k, by omega, hiq, by omega, ⟨m, hm⟩⟩
+  choose! Kq hKqN hKq hKqc hKqd using htrig
+  set Low := Finset.Ico 1 c
+  set Dv := (D.filter (fun P => P - 1 ≠ seqv N)).image (fun P => 2 * P)
+  set Tv := T.image (fun q => seqv (Kq q))
+  have hLow : Low ⊆ V := by
+    intro x hx
+    simp only [Low, Finset.mem_Ico] at hx
+    exact hmemV x (hlow x (by omega) hx.2)
+  have hDv : Dv ⊆ V := by
+    intro x hx
+    obtain ⟨P, hP, rfl⟩ := Finset.mem_image.mp hx
+    simp only [D, Finset.mem_filter, Finset.mem_range] at hP
+    obtain ⟨⟨hPc, hPp, hP2⟩, hPN⟩ := hP
+    obtain ⟨i, hi, hiv⟩ := (mem_terms_iff N (P - 1)).mp (hlow (P - 1) (by have := hPp.two_le; omega)
+      (by omega))
+    have hiN : i < N := by
+      rcases Nat.lt_or_ge i N with h | h
+      · exact h
+      · exfalso; apply hPN; rw [← hiv, show i = N by omega]
+    apply hmemV
+    by_cases h2 : 2 * P ∈ terms i
+    · exact terms_mono (by omega) _ h2
+    · have hj : (seqv i + 1).Prime := by rw [hiv, Nat.sub_add_cancel hPp.one_le]; exact hPp
+      have h2' : 2 * (seqv i + 1) ∉ terms i := by rw [hiv, Nat.sub_add_cancel hPp.one_le]; exact h2
+      have := prime_doubling i hj h2'
+      rw [hiv, Nat.sub_add_cancel hPp.one_le] at this
+      rw [← this]
+      exact terms_mono (by omega) _ (seqv_mem _)
+  have hTv : Tv ⊆ V := by
+    intro x hx
+    obtain ⟨q, hq, rfl⟩ := Finset.mem_image.mp hx
+    exact hmemV _ (terms_mono (by have := hKqN q hq; omega) _ (seqv_mem _))
+  have hDvc : (D.card) ≤ Dv.card + 1 := by
+    have hinj : Set.InjOn (fun P => 2 * P) (D.filter (fun P => P - 1 ≠ seqv N)) := by
+      intro a _ b _ h
+      simp only at h
+      omega
+    rw [Finset.card_image_of_injOn hinj]
+    have hsplit := Finset.card_filter_add_card_filter_not (s := D) (fun P => P - 1 ≠ seqv N)
+    have hle : (D.filter (fun P => ¬ (P - 1 ≠ seqv N))).card ≤ 1 := by
+      apply Finset.card_le_one.mpr
+      intro a ha b hb
+      have h1 := (Finset.mem_filter.mp ha).2
+      have h2 := (Finset.mem_filter.mp hb).2
+      have ha1 := (Finset.mem_filter.mp (Finset.mem_filter.mp ha).1).2.1.two_le
+      have hb1 := (Finset.mem_filter.mp (Finset.mem_filter.mp hb).1).2.1.two_le
+      push Not at h1 h2
+      omega
+    omega
+  have hTvc : Tv.card = T.card := by
+    apply Finset.card_image_of_injOn
+    intro a ha b hb h
+    have : Kq a + 1 = Kq b + 1 := by have := seqv_injective h; omega
+    rw [← hKq a ha, ← hKq b hb, this]
+  have hint : (Dv ∩ Tv).card ≤ O.card := by
+    have hsub : Dv ∩ Tv ⊆ O.image (fun q => seqv (Kq q)) := by
+      intro x hx
+      obtain ⟨hxD, hxT⟩ := Finset.mem_inter.mp hx
+      obtain ⟨P, hP, hPx⟩ := Finset.mem_image.mp hxD
+      obtain ⟨q, hq, hqx⟩ := Finset.mem_image.mp hxT
+      refine Finset.mem_image.mpr ⟨q, ?_, hqx⟩
+      have hqT := hq
+      simp only [T, Finset.mem_filter, Finset.mem_range] at hq
+      simp only [D, Finset.mem_filter, Finset.mem_range] at hP
+      simp only [O, Finset.mem_filter, Finset.mem_range]
+      refine ⟨hq.1, hq.2.1, hq.2.2, ?_⟩
+      obtain ⟨m, hm⟩ := hKqd q hqT
+      have hv : seqv (Kq q) = 2 * P := by rw [hqx, ← hPx]
+      rw [hv] at hm
+      have hm0 : m ≠ 0 := by rintro rfl; rw [mul_zero] at hm; omega
+      have hm1 : m ≠ 1 := by
+        rintro rfl
+        rw [mul_one] at hm
+        have := hKqc q hqT
+        rw [hv] at this
+        omega
+      have hm2 : m ≠ 2 := by rintro rfl; omega
+      have h3 : q * 3 ≤ q * m := Nat.mul_le_mul_left q (by omega)
+      omega
+    calc (Dv ∩ Tv).card ≤ (O.image (fun q => seqv (Kq q))).card := Finset.card_le_card hsub
+      _ ≤ O.card := Finset.card_image_le
+  have hdisj : Disjoint Low (Dv ∪ Tv) := by
+    rw [Finset.disjoint_left]
+    intro x hxL hxU
+    simp only [Low, Finset.mem_Ico] at hxL
+    rcases Finset.mem_union.mp hxU with h | h
+    · obtain ⟨P, hP, rfl⟩ := Finset.mem_image.mp h
+      simp only [D, Finset.mem_filter, Finset.mem_range] at hP
+      omega
+    · obtain ⟨q, hq, rfl⟩ := Finset.mem_image.mp h
+      have := hKqc q hq
+      omega
+  have hU : (Low ∪ (Dv ∪ Tv)).card ≤ N + 1 := by
+    rw [← hV]
+    exact Finset.card_le_card (Finset.union_subset hLow (Finset.union_subset hDv hTv))
+  rw [Finset.card_union_of_disjoint hdisj] at hU
+  have hDT := Finset.card_union_add_card_inter Dv Tv
+  have hLc : Low.card = c - 1 := by simp [Low]
+  omega
+
+/-- The growth index `G(c) = c - 4 + #(primes in (c/2, c]) + #(primes in (c/2, c)) - #(those q with
+3q ≤ 2c + 1)`, about `c + (5/6) c / log c`. -/
+noncomputable def growthIndex (c : ℕ) : ℕ :=
+  c + ((Finset.range (c + 1)).filter (fun P => P.Prime ∧ c < 2 * P)).card +
+    ((Finset.range c).filter (fun q => q.Prime ∧ c < 2 * q)).card -
+    ((Finset.range c).filter (fun q => q.Prime ∧ c < 2 * q ∧ 3 * q ≤ 2 * c + 1)).card - 4
+
+/-- If `c ≥ 4` appears by index `G(c)`, then `c` is never the mex. -/
+theorem mex_ne_of_growth (c : ℕ) (hc4 : 4 ≤ c) (hgrow : c ∈ terms (growthIndex c)) (N : ℕ) :
+    mex N ≠ c := by
+  intro hN
+  have hlate := mex_late N c hc4 hN
+  obtain ⟨_, hcN, _⟩ := mex_spec N
+  rw [hN] at hcN
+  apply hcN
+  apply terms_mono _ c hgrow
+  unfold growthIndex
+  omega
+
+/-- The conjecture follows from the growth bound for composites above 187, together with the
+finitely many small cases. -/
+theorem conj_of_growth (hsmall : ∀ n, mex n ≤ 187 → mex n = 1 ∨ (mex n).Prime)
+    (hgrow : ∀ c, 187 < c → ¬ c.Prime → c ∈ terms (growthIndex c)) :
+    ∀ n, mex n = 1 ∨ (mex n).Prime := by
+  intro n
+  by_cases h : mex n ≤ 187
+  · exact hsmall n h
+  · right
+    by_contra hp
+    exact mex_ne_of_growth (mex n) (by omega) (hgrow (mex n) (by omega) hp) n rfl
 
 end OMA.L_a347756
