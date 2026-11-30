@@ -3,7 +3,9 @@ import Mathlib
 -- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
 -- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear,
 -- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier, prime_doubling, hi_le, even_growth,
--- frontier_upper, even_frontier_odd_block, frontier_sharp, exceptional_runs, mex_budget, mex_budget_sg.
+-- frontier_upper, even_frontier_odd_block, frontier_sharp, exceptional_runs, mex_budget, mex_budget_sg,
+-- even_case (an even composite mex is impossible under the near-frontier hypothesis NF(D) whenever
+-- pi(c) - pi(2c/3) > 3 + D + SG(c) + sum_{3<=p<=sqrt(2c+1)} 2((2p+D)/(2p)+1)).
 
 namespace OMA.S_oeis_a347756
 noncomputable def next (l : List ℕ) : ℕ :=
@@ -1277,6 +1279,431 @@ theorem mex_budget_sg (N c : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) :
   have hsplit := Finset.card_filter_add_card_filter_not (s := X) (fun k => ∃ i, bad k i)
   change X1.card + X2.card = X.card at hsplit
   have hSP := Finset.card_union_le S P
+  omega
+
+/-- Counting an arithmetic progression in an interval. -/
+lemma ap_card (S : Finset ℕ) (lo hi m : ℕ) (hm : 0 < m) (hS : ∀ w ∈ S, lo ≤ w ∧ w < hi)
+    (hmod : ∀ a ∈ S, ∀ b ∈ S, a ≤ b → m ∣ b - a) : S.card ≤ (hi - lo) / m + 1 := by
+  have key : ∀ a ∈ S, ∀ b ∈ S, a ≤ b → (a - lo) / m = (b - lo) / m → a = b := by
+    intro a ha b hb hab h
+    have hd := hmod a ha b hb hab
+    have h1 := (hS a ha).1
+    have h2 := (hS b hb).1
+    have e1 := Nat.div_add_mod (a - lo) m
+    have e2 := Nat.div_add_mod (b - lo) m
+    have h3 := Nat.mod_lt (b - lo) hm
+    rw [h] at e1
+    have hlt : b - a < m := by omega
+    have := Nat.eq_zero_of_dvd_of_lt hd hlt
+    omega
+  have hinj : Set.InjOn (fun w => (w - lo) / m) S := by
+    intro a ha b hb h
+    simp only at h
+    rcases le_total a b with hab | hab
+    · exact key a ha b hb hab h
+    · exact (key b hb a ha hab h.symm).symm
+  calc S.card = (S.image (fun w => (w - lo) / m)).card := (Finset.card_image_of_injOn hinj).symm
+    _ ≤ (Finset.range ((hi - lo) / m + 1)).card := Finset.card_le_card (fun x hx => by
+        obtain ⟨w, hw, rfl⟩ := Finset.mem_image.mp hx
+        simp only [Finset.mem_range]
+        have := (hS w hw)
+        have : (w - lo) / m ≤ (hi - lo) / m := Nat.div_le_div_right (by omega)
+        omega)
+    _ = (hi - lo) / m + 1 := Finset.card_range _
+
+lemma small_prime_bounds (c p : ℕ) (hc : 40 < c) (hp3 : 3 ≤ p) (hpp : p * p ≤ 2 * c + 1) :
+    2 * p ≤ c - 1 ∧ p < 2 * c + 2 := by
+  constructor
+  · by_contra h
+    have : p * p ≤ 4 * p + 1 := by omega
+    have : p ≤ 4 := by nlinarith
+    omega
+  · nlinarith
+
+/-- The largest even multiple of `p` below `c`. -/
+lemma top_mult (c p : ℕ) (hp : 0 < p) (h2p : 2 * p ≤ c - 1) :
+    0 < 2 * p * ((c - 1) / (2 * p)) ∧ 2 * p * ((c - 1) / (2 * p)) ≤ c - 1 ∧
+      c - 1 < 2 * p * ((c - 1) / (2 * p)) + 2 * p := by
+  have e := Nat.div_add_mod (c - 1) (2 * p)
+  have hm := Nat.mod_lt (c - 1) (show 0 < 2 * p by omega)
+  have hq : 1 ≤ (c - 1) / (2 * p) := (Nat.one_le_div_iff (by omega)).mpr h2p
+  have : 2 * p ≤ 2 * p * ((c - 1) / (2 * p)) := Nat.le_mul_of_pos_right _ (by omega)
+  refine ⟨by omega, by omega, by omega⟩
+
+/-- A large even multiple `2pm` (with `p ≤ √(2c+1)`, `c > 40`) of `p` near `c` is not twice a prime. -/
+lemma top_mult_not_dbl (c p v : ℕ) (hp : p.Prime) (hc : 40 < c) (hpp : p * p ≤ 2 * c + 1)
+    (hlt : c - 1 < 2 * p * ((c - 1) / (2 * p)) + 2 * p)
+    (hv : 2 * p * ((c - 1) / (2 * p)) = 2 * v) : ¬ v.Prime := by
+  intro hvp
+  have hv' : v = p * ((c - 1) / (2 * p)) := by
+    have : 2 * (p * ((c - 1) / (2 * p))) = 2 * v := by rw [← hv]; ring
+    omega
+  rw [hv'] at hvp
+  rcases Nat.prime_mul_iff.mp hvp with ⟨_, h1⟩ | ⟨_, h1⟩
+  · rw [h1] at hlt
+    have : c < 4 * p + 1 := by omega
+    nlinarith
+  · exact hp.one_lt.ne' h1
+
+/-- Even case, conditional on the near-frontier lemma. Let `c > 40` be even with `mex N = c`.
+Assume `NF(D)` up to time `N`: whenever `seqv k` is even and not a prime doubling of its
+predecessor, every positive even `e` with `e + D < seqv k` is already used at time `k - 1`. Then the
+primes in `(2c/3, c)` number at most `3 + D + SG(c) + ∑_{3 ≤ p ≤ √(2c+1)} 2 ((2p + D)/(2p) + 1)`. -/
+theorem even_case (N c D : ℕ) (hc : 40 < c) (hce : Even c) (hDc : D ≤ c) (hmex : mex N = c)
+    (hNF : ∀ k, 1 ≤ k → k ≤ N → Even (seqv k) →
+      ¬ ((seqv (k - 1) + 1).Prime ∧ seqv k = 2 * (seqv (k - 1) + 1)) →
+      ∀ e, 0 < e → Even e → e + D < seqv k → e ∈ terms (k - 1)) :
+    ((Finset.range c).filter (fun q => q.Prime ∧ 2 * c < 3 * q)).card ≤ 3 + D +
+      ((Finset.range (c + 1)).filter (fun p => p.Prime ∧ (2 * p + 1).Prime ∧ c < 2 * p)).card +
+      ∑ p ∈ (Finset.range (2 * c + 2)).filter (fun p => p.Prime ∧ p ≠ 2 ∧ p * p ≤ 2 * c + 1),
+        2 * ((2 * p + D) / (2 * p) + 1) := by
+  classical
+  have h1 := exceptional_runs N c (by omega) hmex
+  obtain ⟨_, hcN, _⟩ := mex_spec N
+  rw [hmex] at hcN
+  have hcm : ∀ m, m ≤ N → c ∉ terms m := fun m hm h => hcN (terms_mono hm c h)
+  set X := (Finset.range N).filter (fun k => c < seqv k ∧ seqv (k + 1) < c ∧
+        ¬ (1 ≤ k ∧ seqv (k - 1) < c ∧ seqv k = 2 * (seqv (k - 1) + 1)))
+  set SG := (Finset.range (c + 1)).filter (fun p => p.Prime ∧ (2 * p + 1).Prime ∧ c < 2 * p)
+  set P := (Finset.range (2 * c + 2)).filter (fun p => p.Prime ∧ p ≠ 2 ∧ p * p ≤ 2 * c + 1)
+  set T1 : ℕ → Finset ℕ := fun p => (Finset.Ico (c - 2 * p - D) c).filter (fun w => Even w ∧ p ∣ w + 1)
+  set T2 : ℕ → Finset ℕ := fun p => (Finset.Ico (c - 2 * p - D) c).filter
+    (fun w => Even w ∧ p ∣ 2 * w + 3)
+  have hsep : ∀ k1 ∈ X, ∀ k2 ∈ X, ∀ i, i ≤ k1 → (∀ m, i ≤ m → m ≤ k2 → c < seqv m) → k1 ≤ k2 →
+      k1 = k2 := by
+    intro k1 hk1 k2 _ i hi hrun hle
+    by_contra hneq
+    have := hrun (k1 + 1) (by omega) (by omega)
+    simp only [X, Finset.mem_filter] at hk1
+    omega
+  have hstart : ∀ k ∈ X, ∃ s, 1 ≤ s ∧ s ≤ k ∧ seqv (s - 1) < c ∧
+      (∀ m, s ≤ m → m ≤ k → c < seqv m) := by
+    intro k hk
+    simp only [X, Finset.mem_filter, Finset.mem_range] at hk
+    obtain ⟨hkN, hck, _, _⟩ := hk
+    have hexr : ∃ s, s ≤ k ∧ ∀ m, s ≤ m → m ≤ k → c < seqv m :=
+      ⟨k, le_rfl, fun m h1 h2 => by rw [show m = k by omega]; exact hck⟩
+    have hs : Nat.find hexr ≤ k ∧ ∀ m, Nat.find hexr ≤ m → m ≤ k → c < seqv m := Nat.find_spec hexr
+    have hs1 : 1 ≤ Nat.find hexr := by
+      by_contra h0
+      have : Nat.find hexr = 0 := by omega
+      have := hs.2 0 (by omega) (by omega)
+      simp [seqv, terms] at this
+      omega
+    have hprev : seqv (Nat.find hexr - 1) < c := by
+      have hmin := Nat.find_min hexr (show Nat.find hexr - 1 < Nat.find hexr by omega)
+      push Not at hmin
+      obtain ⟨m, hm1, hm2, hm3⟩ := hmin (by omega)
+      have hm : m = Nat.find hexr - 1 := by
+        by_contra hm
+        have := hs.2 m (by omega) hm2
+        omega
+      subst hm
+      have : seqv (Nat.find hexr - 1) ≠ c := fun h => hcm (Nat.find hexr - 1) (by omega)
+        (by have hm := seqv_mem (Nat.find hexr - 1); rw [h] at hm; exact hm)
+      omega
+    exact ⟨Nat.find hexr, hs1, hs.1, hprev, hs.2⟩
+  choose! St hSt using hstart
+  have hinjW : Set.InjOn (fun k => seqv (St k - 1)) X := by
+    intro a ha b hb h
+    obtain ⟨ha1, hak, _, hruna⟩ := hSt a ha
+    obtain ⟨hb1, hbk, _, hrunb⟩ := hSt b hb
+    simp only at h
+    have hss : St a - 1 = St b - 1 := seqv_injective h
+    have hss' : St a = St b := by omega
+    rcases le_total a b with hab | hab
+    · exact hsep a ha b hb (St b) (hss' ▸ hak) hrunb hab
+    · exact (hsep b hb a ha (St a) (hss' ▸ hbk) hruna hab).symm
+  -- every run start lands in one of the counted sets
+  have hmem : ∀ k ∈ X, seqv (St k - 1) ∈ ({c - 1} : Finset ℕ) ∪ {6 * ((c - 1) / 6)} ∪
+      Finset.range D ∪ SG.image (fun p => p - 1) ∪ P.biUnion T1 ∪ P.biUnion T2 := by
+    intro k hk
+    obtain ⟨hs1, hsk, hwc, hrun⟩ := hSt k hk
+    have hkX := hk
+    simp only [X, Finset.mem_filter, Finset.mem_range] at hkX
+    obtain ⟨hkN, hck, _, hnd⟩ := hkX
+    have hcs : c < seqv (St k) := hrun (St k) le_rfl hsk
+    have hseqs : seqv (St k) = next (terms (St k - 1)) := by
+      have := seqv_succ (St k - 1); rwa [Nat.sub_add_cancel hs1] at this
+    have hpar := ahead_prev_even (St k - 1) c hce (by omega) (hcm (St k - 1) (by omega))
+      (by rwa [Nat.sub_add_cancel hs1])
+    simp only [Finset.mem_union, Finset.mem_singleton, Finset.mem_range, Finset.mem_image,
+      Finset.mem_biUnion]
+    have hw0 : 0 < seqv (St k - 1) := seqv_pos _
+    rcases eq_or_ne (seqv (St k - 1) + 1) c with hwc1 | hwc1
+    · left; left; left; left; left; omega
+    have hwe : Even (seqv (St k - 1)) := hpar.resolve_right hwc1
+    obtain ⟨hw2, hw2'⟩ := hwe
+    -- a used value `x` at an index `t < St k - 1` cannot be followed by `w` being used before `t`
+    have hlate : ∀ t, t < St k - 1 → seqv (St k - 1) ∉ terms t := by
+      intro t ht hmemt
+      obtain ⟨m, hm, hmv⟩ := (mem_terms_iff t _).mp hmemt
+      have := seqv_injective hmv
+      omega
+    by_cases hjp : (seqv (St k - 1) + 1).Prime
+    · by_cases hdbl : seqv (St k) = 2 * (seqv (St k - 1) + 1)
+      · -- simple start: the run has a second step
+        have hsk' : St k < k := by
+          by_contra hcon
+          have e : St k = k := by omega
+          apply hnd
+          rw [← e]
+          exact ⟨hs1, hwc, hdbl⟩
+        have hcs1 : c < seqv (St k + 1) := hrun (St k + 1) (by omega) (by omega)
+        by_cases hjp2 : (seqv (St k) + 1).Prime
+        · by_cases h2u : 2 * (seqv (St k) + 1) ∈ terms (St k)
+          · exfalso
+            obtain ⟨t, hts, htv⟩ := (mem_terms_iff (St k) _).mp h2u
+            have ht1 : 1 ≤ t := by
+              by_contra h0
+              have : t = 0 := by omega
+              subst this
+              simp [seqv, terms] at htv
+              omega
+            have hts' : t < St k := by
+              by_contra hcon
+              have : t = St k := by omega
+              rw [this] at htv
+              omega
+            have hndt : ¬ ((seqv (t - 1) + 1).Prime ∧ seqv t = 2 * (seqv (t - 1) + 1)) := by
+              rintro ⟨_, hd⟩
+              rw [htv] at hd
+              have : seqv (t - 1) = seqv (St k) := by omega
+              have := seqv_injective this
+              omega
+            have hev : Even (seqv t) := ⟨seqv (St k) + 1, by rw [htv]; ring⟩
+            have := hNF t ht1 (by omega) hev hndt c (by omega) hce (by rw [htv, hdbl]; omega)
+            exact hcm (t - 1) (by omega) this
+          · -- doubling chain start: an SG prime
+            left; left; right
+            refine ⟨seqv (St k - 1) + 1, ?_, by omega⟩
+            simp only [SG, Finset.mem_filter, Finset.mem_range]
+            refine ⟨by omega, hjp, ?_, by omega⟩
+            rw [hdbl] at hjp2
+            exact hjp2
+        · -- second step from 2p0 with 2p0 + 1 composite
+          have hj' : seqv (St k) + 1 = 2 * seqv (St k - 1) + 3 := by rw [hdbl]; ring
+          have hjn1 : seqv (St k) + 1 ≠ 1 := by omega
+          have hp := Nat.minFac_prime hjn1
+          have hpj := Nat.minFac_dvd (seqv (St k) + 1)
+          set p := (seqv (St k) + 1).minFac with hpdef
+          have hp2 : p ≠ 2 := by
+            intro h
+            rw [h, hj'] at hpj
+            omega
+          have hp3 : 3 ≤ p := by have := hp.two_le; omega
+          have hpp : p * p ≤ 2 * c + 1 := by
+            have := Nat.minFac_sq_le_self (show 0 < seqv (St k) + 1 by omega) hjp2
+            rw [← hpdef, pow_two] at this
+            omega
+          have h2p : 2 * p ≤ c - 1 := (small_prime_bounds c p hc hp3 hpp).1
+          obtain ⟨hy0, hy1, hy2⟩ := top_mult c p (by omega) h2p
+          set y := 2 * p * ((c - 1) / (2 * p)) with hydef
+          have hpy : p ∣ y := ⟨2 * ((c - 1) / (2 * p)), by rw [hydef]; ring⟩
+          have hyev : y = 2 * (p * ((c - 1) / (2 * p))) := by rw [hydef]; ring
+          have hymem : y ∈ terms (St k) := by
+            by_contra hy
+            have := next_le_of (St k) y hy0 hy (by
+              show y ≠ seqv (St k) + 1
+              rw [hj']; omega) (by
+              show Nat.gcd y (seqv (St k) + 1) ≠ 1
+              intro h1
+              have := Nat.dvd_gcd hpy hpj
+              rw [h1] at this
+              exact hp.one_lt.ne' (Nat.dvd_one.mp this))
+            rw [← seqv_succ] at this
+            omega
+          obtain ⟨ty, htys, htyv⟩ := (mem_terms_iff (St k) y).mp hymem
+          by_cases hyw : y = seqv (St k - 1)
+          · left; left; left; left; right
+            have hp3' : p ∣ 3 := by
+              have h3 : p ∣ seqv (St k) + 1 - 2 * seqv (St k - 1) :=
+                Nat.dvd_sub hpj (hyw ▸ Dvd.dvd.mul_left hpy 2)
+              rwa [show seqv (St k) + 1 - 2 * seqv (St k - 1) = 3 by omega] at h3
+            have : p = 3 := (Nat.prime_dvd_prime_iff_eq hp Nat.prime_three).mp hp3'
+            rw [← hyw, hydef, this]
+          · have hty1 : ty < St k - 1 := by
+              have hne1 : ty ≠ St k := by intro h; rw [h] at htyv; omega
+              have hne2 : ty ≠ St k - 1 := by intro h; rw [h] at htyv; exact hyw htyv.symm
+              omega
+            have htyp : 1 ≤ ty := by
+              by_contra h0
+              have : ty = 0 := by omega
+              subst this
+              simp [seqv, terms] at htyv
+              omega
+            have hndt : ¬ ((seqv (ty - 1) + 1).Prime ∧ seqv ty = 2 * (seqv (ty - 1) + 1)) := by
+              rintro ⟨hpr, hd⟩
+              rw [htyv] at hd
+              exact top_mult_not_dbl c p _ hp hc hpp hy2 hd hpr
+            have hev : Even (seqv ty) := ⟨p * ((c - 1) / (2 * p)), by rw [htyv, hyev]; ring⟩
+            have hyw' : y ≤ seqv (St k - 1) + D := by
+              by_contra hlt
+              have := hNF ty htyp (by omega) hev hndt _ hw0 ⟨hw2, hw2'⟩ (by rw [htyv]; omega)
+              exact hlate (ty - 1) (by omega) this
+            right
+            refine ⟨p, ?_, ?_⟩
+            · simp only [P, Finset.mem_filter, Finset.mem_range]
+              refine ⟨(small_prime_bounds c p hc hp3 hpp).2, hp, hp2, hpp⟩
+            · simp only [T2, Finset.mem_filter, Finset.mem_Ico]
+              refine ⟨⟨by omega, hwc⟩, ⟨hw2, hw2'⟩, ?_⟩
+              rw [← hj']; exact hpj
+      · -- prime start whose double was already used: forces w < D
+        have h2u : 2 * (seqv (St k - 1) + 1) ∈ terms (St k - 1) := by
+          by_contra h
+          have := prime_doubling (St k - 1) hjp h
+          rw [Nat.sub_add_cancel hs1] at this
+          exact hdbl this
+        obtain ⟨t, hts, htv⟩ := (mem_terms_iff (St k - 1) _).mp h2u
+        have ht1 : 1 ≤ t := by
+          by_contra h0
+          have : t = 0 := by omega
+          subst this
+          simp [seqv, terms] at htv
+          omega
+        have hts' : t < St k - 1 := by
+          by_contra hcon
+          have : t = St k - 1 := by omega
+          rw [this] at htv
+          omega
+        have hndt : ¬ ((seqv (t - 1) + 1).Prime ∧ seqv t = 2 * (seqv (t - 1) + 1)) := by
+          rintro ⟨_, hd⟩
+          rw [htv] at hd
+          have : seqv (t - 1) = seqv (St k - 1) := by omega
+          have := seqv_injective this
+          omega
+        have hev : Even (seqv t) := ⟨seqv (St k - 1) + 1, by rw [htv]; ring⟩
+        have : 2 * (seqv (St k - 1) + 1) ≤ seqv (St k - 1) + D := by
+          by_contra hlt
+          have := hNF t ht1 (by omega) hev hndt _ hw0 ⟨hw2, hw2'⟩ (by rw [htv]; omega)
+          exact hlate (t - 1) (by omega) this
+        left; left; left; right
+        omega
+    · -- composite start
+      have hjn1 : seqv (St k - 1) + 1 ≠ 1 := by omega
+      have hp := Nat.minFac_prime hjn1
+      have hpj := Nat.minFac_dvd (seqv (St k - 1) + 1)
+      set p := (seqv (St k - 1) + 1).minFac with hpdef
+      have hp2 : p ≠ 2 := by
+        intro h
+        rw [h] at hpj
+        omega
+      have hp3 : 3 ≤ p := by have := hp.two_le; omega
+      have hppw : p * p ≤ seqv (St k - 1) + 1 := by
+        have := Nat.minFac_sq_le_self (show 0 < seqv (St k - 1) + 1 by omega) hjp
+        rw [← hpdef, pow_two] at this
+        exact this
+      have hpp : p * p ≤ 2 * c + 1 := by omega
+      have h2p : 2 * p ≤ c - 1 := (small_prime_bounds c p hc hp3 hpp).1
+      obtain ⟨hy0, hy1, hy2⟩ := top_mult c p (by omega) h2p
+      set y := 2 * p * ((c - 1) / (2 * p)) with hydef
+      have hpy : p ∣ y := ⟨2 * ((c - 1) / (2 * p)), by rw [hydef]; ring⟩
+      have hyev : y = 2 * (p * ((c - 1) / (2 * p))) := by rw [hydef]; ring
+      have hymem : y ∈ terms (St k - 1) := by
+        by_contra hy
+        have := next_le_of (St k - 1) y hy0 hy (by
+          show y ≠ seqv (St k - 1) + 1
+          omega) (by
+          show Nat.gcd y (seqv (St k - 1) + 1) ≠ 1
+          intro h1
+          have := Nat.dvd_gcd hpy hpj
+          rw [h1] at this
+          exact hp.one_lt.ne' (Nat.dvd_one.mp this))
+        rw [← hseqs] at this
+        omega
+      obtain ⟨ty, htys, htyv⟩ := (mem_terms_iff (St k - 1) y).mp hymem
+      have hyw : y ≠ seqv (St k - 1) := by
+        intro h
+        have h3 : p ∣ seqv (St k - 1) + 1 - seqv (St k - 1) := Nat.dvd_sub hpj (h ▸ hpy)
+        rw [show seqv (St k - 1) + 1 - seqv (St k - 1) = 1 by omega] at h3
+        exact hp.one_lt.ne' (Nat.dvd_one.mp h3)
+      have hty1 : ty < St k - 1 := by
+        have hne2 : ty ≠ St k - 1 := by intro h; rw [h] at htyv; exact hyw htyv.symm
+        omega
+      have htyp : 1 ≤ ty := by
+        by_contra h0
+        have : ty = 0 := by omega
+        subst this
+        simp [seqv, terms] at htyv
+        omega
+      have hndt : ¬ ((seqv (ty - 1) + 1).Prime ∧ seqv ty = 2 * (seqv (ty - 1) + 1)) := by
+        rintro ⟨hpr, hd⟩
+        rw [htyv] at hd
+        exact top_mult_not_dbl c p _ hp hc hpp hy2 hd hpr
+      have hev : Even (seqv ty) := ⟨p * ((c - 1) / (2 * p)), by rw [htyv, hyev]; ring⟩
+      have hyw' : y ≤ seqv (St k - 1) + D := by
+        by_contra hlt
+        have := hNF ty htyp (by omega) hev hndt _ hw0 ⟨hw2, hw2'⟩ (by rw [htyv]; omega)
+        exact hlate (ty - 1) (by omega) this
+      left; right
+      refine ⟨p, ?_, ?_⟩
+      · simp only [P, Finset.mem_filter, Finset.mem_range]
+        refine ⟨(small_prime_bounds c p hc hp3 hpp).2, hp, hp2, hpp⟩
+      · simp only [T1, Finset.mem_filter, Finset.mem_Ico]
+        exact ⟨⟨by omega, hwc⟩, ⟨hw2, hw2'⟩, hpj⟩
+  -- counting
+  have hT : ∀ p ∈ P, (T1 p).card + (T2 p).card ≤ 2 * ((2 * p + D) / (2 * p) + 1) := by
+    intro p hpP
+    simp only [P, Finset.mem_filter, Finset.mem_range] at hpP
+    obtain ⟨_, hp, hp2, _⟩ := hpP
+    have hcop : Nat.Coprime 2 p := (Nat.coprime_primes Nat.prime_two hp).mpr (fun h => hp2 h.symm)
+    have hdiv : (c - (c - 2 * p - D)) / (2 * p) ≤ (2 * p + D) / (2 * p) :=
+      Nat.div_le_div_right (by omega)
+    have hp0 := hp.pos
+    have hA : (T1 p).card ≤ (c - (c - 2 * p - D)) / (2 * p) + 1 := by
+      apply ap_card (T1 p) (c - 2 * p - D) c (2 * p) (by omega)
+      · intro w hw
+        simp only [T1, Finset.mem_filter, Finset.mem_Ico] at hw
+        exact hw.1
+      · intro a ha b hb hab
+        simp only [T1, Finset.mem_filter, Finset.mem_Ico] at ha hb
+        obtain ⟨_, ⟨x, hx⟩, hpa⟩ := ha
+        obtain ⟨_, ⟨z, hz⟩, hpb⟩ := hb
+        have h2 : 2 ∣ b - a := ⟨z - x, by omega⟩
+        have hpd : p ∣ b - a := by
+          have := Nat.dvd_sub hpb hpa
+          rwa [show b + 1 - (a + 1) = b - a by omega] at this
+        exact Nat.Coprime.mul_dvd_of_dvd_of_dvd hcop h2 hpd
+    have hB : (T2 p).card ≤ (c - (c - 2 * p - D)) / (2 * p) + 1 := by
+      apply ap_card (T2 p) (c - 2 * p - D) c (2 * p) (by omega)
+      · intro w hw
+        simp only [T2, Finset.mem_filter, Finset.mem_Ico] at hw
+        exact hw.1
+      · intro a ha b hb hab
+        simp only [T2, Finset.mem_filter, Finset.mem_Ico] at ha hb
+        obtain ⟨_, ⟨x, hx⟩, hpa⟩ := ha
+        obtain ⟨_, ⟨z, hz⟩, hpb⟩ := hb
+        have h2 : 2 ∣ b - a := ⟨z - x, by omega⟩
+        have hpd2 : p ∣ 2 * (b - a) := by
+          have := Nat.dvd_sub hpb hpa
+          rwa [show 2 * b + 3 - (2 * a + 3) = 2 * (b - a) by omega] at this
+        have hpd : p ∣ b - a := (Nat.Coprime.dvd_mul_left hcop.symm).mp hpd2
+        exact Nat.Coprime.mul_dvd_of_dvd_of_dvd hcop h2 hpd
+    omega
+  have hsum : ∑ p ∈ P, (T1 p).card + ∑ p ∈ P, (T2 p).card ≤
+      ∑ p ∈ P, 2 * ((2 * p + D) / (2 * p) + 1) := by
+    rw [← Finset.sum_add_distrib]
+    exact Finset.sum_le_sum hT
+  have hXc : X.card = (X.image (fun k => seqv (St k - 1))).card :=
+    (Finset.card_image_of_injOn hinjW).symm
+  have hsubU : X.image (fun k => seqv (St k - 1)) ⊆ ({c - 1} : Finset ℕ) ∪ {6 * ((c - 1) / 6)} ∪
+      Finset.range D ∪ SG.image (fun p => p - 1) ∪ P.biUnion T1 ∪ P.biUnion T2 := by
+    intro x hx
+    obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx
+    exact hmem k hk
+  have c0 := Finset.card_le_card hsubU
+  have c1 := Finset.card_union_le (({c - 1} : Finset ℕ) ∪ {6 * ((c - 1) / 6)} ∪ Finset.range D ∪
+    SG.image (fun p => p - 1) ∪ P.biUnion T1) (P.biUnion T2)
+  have c2 := Finset.card_union_le (({c - 1} : Finset ℕ) ∪ {6 * ((c - 1) / 6)} ∪ Finset.range D ∪
+    SG.image (fun p => p - 1)) (P.biUnion T1)
+  have c3 := Finset.card_union_le (({c - 1} : Finset ℕ) ∪ {6 * ((c - 1) / 6)} ∪ Finset.range D)
+    (SG.image (fun p => p - 1))
+  have c4 := Finset.card_union_le (({c - 1} : Finset ℕ) ∪ {6 * ((c - 1) / 6)}) (Finset.range D)
+  have c5 := Finset.card_union_le ({c - 1} : Finset ℕ) {6 * ((c - 1) / 6)}
+  have c6 : (SG.image (fun p => p - 1)).card ≤ SG.card := Finset.card_image_le
+  have c7 : (P.biUnion T1).card ≤ ∑ p ∈ P, (T1 p).card := Finset.card_biUnion_le
+  have c8 : (P.biUnion T2).card ≤ ∑ p ∈ P, (T2 p).card := Finset.card_biUnion_le
+  simp only [Finset.card_singleton, Finset.card_range] at c4 c5
   omega
 
 end OMA.L_a347756
