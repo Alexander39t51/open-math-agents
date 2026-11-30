@@ -262,8 +262,85 @@ theorem two_shift_pair {a R O g τ τ' : ℕ} (hR : Odd R) (hO : Odd O) (hg : g 
     have : g * O + R = 4 * (u * O + o) + 2 + (O + R) := by rw [hu, ho]; ring
     omega
 
+/-- **Free prime factor theorem.** `n = E · V` with `gcd(V, E) = 1`. Let `d ∣ σ(V)` and let `ℓ`
+be a prime not dividing `n` with `ℓ^c ∥ d + (ℓ - 1) n` (for `c ≥ 1` this means `ℓ ∣ n - d`: any
+prime factor of `|n - d|` qualifies). If `gcd(σ(ℓ^c) d, V) = 1` and `n < σ(ℓ^c) d`, then
+`m = σ(ℓ^c) d - n` is a witness. `E` is arbitrary: in particular the whole power of `2` in `n`
+can be left in `E`, and then `ℓ + 1` being even does no harm. -/
+theorem free_prime_factor {E V d l c : ℕ} (hl : l.Prime) (hlE : ¬ l ∣ E) (hlV : ¬ l ∣ V)
+    (hVE : Nat.Coprime V E) (hd : d ∣ sigma 1 V)
+    (hval1 : l ^ c ∣ d + (l - 1) * (E * V)) (hval2 : ¬ l ^ (c + 1) ∣ d + (l - 1) * (E * V))
+    (hcop : Nat.Coprime (sigma 1 (l ^ c) * d) V) (hsize : E * V < sigma 1 (l ^ c) * d) :
+    ∃ m : ℕ, 0 < m ∧ m + E * V ∣ sigma 1 (m * (E * V)) := by
+  have e : E * l ^ 0 * (1 * 1) * V = E * V := by ring
+  have hres := exact_merge (E := E) (l := l) (a := 0) (c := c) (k := 1) (t := 1) (V := V)
+    (D' := d) hl one_pos hlE (by rw [one_mul]; exact fun h => hl.one_lt.ne' (Nat.dvd_one.1 h))
+    hlV (by simp) (by simp) hVE
+    (by
+      have h1 : sigma 1 (1 * (1 * 1)) = 1 := by simp
+      rw [h1, one_mul]; exact hd)
+    (one_dvd _) (by rw [e]; exact hval1) (by rw [e]; exact hval2)
+    (by
+      intro p hp hpd
+      rw [one_mul] at hpd
+      exact absurd (Nat.dvd_one.1 hpd) hp.one_lt.ne')
+    (by rw [zero_add]; exact hcop) (by rw [zero_add, e]; exact hsize)
+  obtain ⟨m, hm0, hm⟩ := hres
+  refine ⟨m, hm0, ?_⟩
+  rw [e] at hm
+  exact hm
+
+/-- Mersenne block `4 · 31`, tower class: for a prime `q ≡ 1 (mod 3)`, `q ≢ 4 (mod 9)`,
+`31 ∤ q + 1`, the number `m = 4 q + 128` is a witness for `n = 124 q`
+(`m + n = σ(3) σ(31 q) = 128 (q + 1)`; the new prime `3` supplies the missing factor `4`). -/
+theorem block124_three {q : ℕ} (hq : q.Prime) (hq3 : q % 3 = 1) (hq9 : q % 9 ≠ 4)
+    (hq31 : ¬ 31 ∣ q + 1) (hne : q ≠ 31) :
+    ∃ m : ℕ, 0 < m ∧ m + 4 * (31 * q) ∣ sigma 1 (m * (4 * (31 * q))) := by
+  have p31 : Nat.Prime 31 := by norm_num
+  have p3 : Nat.Prime 3 := by norm_num
+  have hq2 : q ≠ 2 := by rintro rfl; omega
+  have hqodd := hq.odd_of_ne_two hq2
+  have c31q : Nat.Coprime 31 q := (Nat.coprime_primes p31 hq).2 (fun h => hne h.symm)
+  have hs : sigma 1 (31 * q) = 32 * (q + 1) := by
+    rw [isMultiplicative_sigma.map_mul_of_coprime c31q, sigma_one_apply, sigma_one_apply,
+      p31.sum_divisors, hq.sum_divisors]
+  have hs3 : sigma 1 (3 ^ 1) = 4 := by decide
+  have hq3' : ¬ 3 ∣ q := fun h => by omega
+  refine free_prime_factor (E := 4) (V := 31 * q) (d := 32 * (q + 1)) (l := 3) (c := 1) p3
+    (by norm_num) ?_ ?_ (by rw [hs]) ?_ ?_ ?_ ?_
+  · intro h
+    rcases (p3.dvd_mul).1 h with h | h
+    · norm_num at h
+    · exact hq3' h
+  · refine Nat.Coprime.mul_left (by norm_num) ?_
+    obtain ⟨k, hk⟩ := hqodd
+    rw [show (4 : ℕ) = 2 ^ 2 by norm_num]
+    exact Nat.Coprime.pow_right _ (Nat.coprime_two_right.2 ⟨k, hk⟩)
+  · exact ⟨(280 * q + 32) / 3, by omega⟩
+  · intro h
+    obtain ⟨k, hk⟩ := h
+    omega
+  · rw [hs3]
+    have h31 : Nat.Coprime (4 * (32 * (q + 1))) 31 := by
+      refine Nat.Coprime.mul_left (by norm_num) (Nat.Coprime.mul_left (by norm_num) ?_)
+      exact ((p31.coprime_iff_not_dvd).2 hq31).symm
+    have hqq : Nat.Coprime (4 * (32 * (q + 1))) q := by
+      have h2 : Nat.Coprime 2 q := Nat.coprime_two_left.2 hqodd
+      refine Nat.Coprime.mul_left ?_ (Nat.Coprime.mul_left ?_ ?_)
+      · rw [show (4 : ℕ) = 2 ^ 2 by norm_num]; exact Nat.Coprime.pow_left _ h2
+      · rw [show (32 : ℕ) = 2 ^ 5 by norm_num]; exact Nat.Coprime.pow_left _ h2
+      · refine ((hq.coprime_iff_not_dvd).2 ?_).symm
+        intro h
+        have := (Nat.dvd_add_right (dvd_refl q)).1 h
+        have := Nat.le_of_dvd one_pos this
+        have := hq.two_le; omega
+    exact Nat.Coprime.mul_right h31 hqq
+  · rw [hs3]; omega
+
 end A248008
 
 #print axioms A248008.mersenne_block_prime
 #print axioms A248008.two_shift
 #print axioms A248008.two_shift_pair
+#print axioms A248008.free_prime_factor
+#print axioms A248008.block124_three
