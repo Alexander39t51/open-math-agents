@@ -3,7 +3,7 @@ import Mathlib
 -- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
 -- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear,
 -- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier, prime_doubling, hi_le, even_growth,
--- frontier_upper, even_frontier_odd_block.
+-- frontier_upper, even_frontier_odd_block, frontier_sharp, exceptional_runs.
 
 namespace OMA.S_oeis_a347756
 noncomputable def next (l : List ℕ) : ℕ :=
@@ -876,6 +876,216 @@ theorem even_frontier_odd_block (n c p E : ℕ) (hp : p.Prime) (hp2 : p ≠ 2) (
     (fun i => K i < n ∧ (2 * i + 1) * p - 1 + 1 ≠ c)
   rw [Finset.card_range] at hsplit
   change I.card + _ = M at hsplit
+  omega
+
+/-- Sharp even frontier. While an even `E` is missing at time `n`,
+`n + L' + 2 ≤ 3E/2 + B`, where `B` counts steps from an even term above `E` to a term above `E`, and
+`L'` counts steps from an even term below `E` to a term below `E`. Hence `t(E) ≤ 3E/2 + 1` as soon
+as `B ≤ L' + 2`. -/
+theorem frontier_sharp (n E : ℕ) (hE : Even E) (hE0 : 0 < E) (hEn : E ∉ terms n) :
+    n + ((Finset.range (n + 1)).filter (fun k => 1 ≤ k ∧ Even (seqv (k - 1)) ∧
+        seqv (k - 1) < E ∧ seqv k < E)).card + 2 ≤
+      E + E / 2 + ((Finset.range (n + 1)).filter (fun k => 1 ≤ k ∧ Even (seqv (k - 1)) ∧
+        E < seqv (k - 1) ∧ E < seqv k)).card := by
+  have hnever : ∀ k ≤ n, seqv k ≠ E := fun k hk h => hEn ((mem_terms_iff n E).mpr ⟨k, hk, h⟩)
+  obtain ⟨h2, hh2⟩ := hE
+  set R := Finset.range (n + 1)
+  set LO := R.filter (fun k => ¬ Even (seqv k) ∧ seqv k < E)
+  set LE := R.filter (fun k => Even (seqv k) ∧ seqv k < E)
+  set Hi := R.filter (fun k => E < seqv k)
+  set A := R.filter (fun k => 1 ≤ k ∧ Even (seqv (k - 1)) ∧ seqv (k - 1) < E ∧ E < seqv k)
+  set Lp := R.filter (fun k => 1 ≤ k ∧ Even (seqv (k - 1)) ∧ seqv (k - 1) < E ∧ seqv k < E)
+  set B := R.filter (fun k => 1 ≤ k ∧ Even (seqv (k - 1)) ∧ E < seqv (k - 1) ∧ E < seqv k)
+  set C := R.filter (fun k => 1 ≤ k ∧ seqv (k - 1) + 1 = E)
+  have hR : R.card = n + 1 := Finset.card_range _
+  have hcov : R ⊆ LO ∪ LE ∪ Hi := by
+    intro k hk
+    have hkn : k ≤ n := by simp [R] at hk; omega
+    simp only [LO, LE, Hi, Finset.mem_union, Finset.mem_filter]
+    by_cases he : Even (seqv k)
+    · rcases lt_or_gt_of_ne (hnever k hkn) with h | h
+      · exact Or.inl (Or.inr ⟨hk, he, h⟩)
+      · exact Or.inr ⟨hk, h⟩
+    · rcases lt_or_gt_of_ne (hnever k hkn) with h | h
+      · exact Or.inl (Or.inl ⟨hk, he, h⟩)
+      · exact Or.inr ⟨hk, h⟩
+  have hLO : LO.card ≤ h2 := by
+    have hmap : ∀ k ∈ LO, seqv k / 2 ∈ Finset.range h2 := by
+      intro k hk
+      simp only [LO, Finset.mem_filter] at hk
+      simp only [Finset.mem_range]; omega
+    have hinj : Set.InjOn (fun k => seqv k / 2) LO := by
+      intro a ha b hb h
+      simp only [LO, Finset.coe_filter, Set.mem_setOf_eq] at ha hb
+      have ha' := Nat.not_even_iff_odd.mp ha.2.1
+      have hb' := Nat.not_even_iff_odd.mp hb.2.1
+      obtain ⟨t, ht⟩ := ha'
+      obtain ⟨u, hu⟩ := hb'
+      apply seqv_injective
+      simp only at h
+      omega
+    calc LO.card = (LO.image (fun k => seqv k / 2)).card := (Finset.card_image_of_injOn hinj).symm
+      _ ≤ (Finset.range h2).card := Finset.card_le_card (fun x hx => by
+          obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx; exact hmap k hk)
+      _ = h2 := by simp
+  have hLE : LE.card + 1 ≤ h2 := by
+    have hmap : ∀ k ∈ LE, seqv k / 2 ∈ Finset.Icc 1 (h2 - 1) := by
+      intro k hk
+      simp only [LE, Finset.mem_filter] at hk
+      obtain ⟨_, ⟨t, ht⟩, hlt⟩ := hk
+      have := seqv_pos k
+      simp only [Finset.mem_Icc]; omega
+    have hinj : Set.InjOn (fun k => seqv k / 2) LE := by
+      intro a ha b hb h
+      simp only [LE, Finset.coe_filter, Set.mem_setOf_eq] at ha hb
+      obtain ⟨_, ⟨t, ht⟩, _⟩ := ha
+      obtain ⟨_, ⟨u, hu⟩, _⟩ := hb
+      apply seqv_injective
+      simp only at h
+      omega
+    have : LE.card ≤ h2 - 1 := by
+      calc LE.card = (LE.image (fun k => seqv k / 2)).card := (Finset.card_image_of_injOn hinj).symm
+        _ ≤ (Finset.Icc 1 (h2 - 1)).card := Finset.card_le_card (fun x hx => by
+            obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx; exact hmap k hk)
+        _ = h2 - 1 := by simp
+    omega
+  have hHi : Hi ⊆ A ∪ B ∪ C := by
+    intro k hk
+    have hk' := hk
+    simp only [Hi, R, Finset.mem_filter, Finset.mem_range] at hk'
+    obtain ⟨hkn, hkE⟩ := hk'
+    have hk1 : 1 ≤ k := by
+      by_contra h0
+      have : k = 0 := by omega
+      subst this
+      simp [seqv, terms] at hkE
+      omega
+    obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by omega⟩
+    have hEm : E ∉ terms m := fun h => hEn (terms_mono (by omega) E h)
+    have hprev := ahead_prev_even m E ⟨h2, hh2⟩ hE0 hEm hkE
+    simp only [A, B, C, R, Finset.mem_union, Finset.mem_filter, Finset.mem_range, Nat.add_sub_cancel]
+    rcases hprev with hev | hEq
+    · rcases lt_or_gt_of_ne (hnever m (by omega)) with hlt | hgt
+      · exact Or.inl (Or.inl ⟨by omega, by omega, hev, hlt, hkE⟩)
+      · exact Or.inl (Or.inr ⟨by omega, by omega, hev, hgt, hkE⟩)
+    · exact Or.inr ⟨by omega, by omega, hEq⟩
+  have hC : C.card ≤ 1 := by
+    apply Finset.card_le_one.mpr
+    intro a ha b hb
+    simp only [C, Finset.mem_filter] at ha hb
+    have := seqv_injective (show seqv (a - 1) = seqv (b - 1) by omega)
+    omega
+  have hAL : A.card + Lp.card ≤ LE.card := by
+    have hdisj : Disjoint A Lp := by
+      rw [Finset.disjoint_left]
+      intro k ha hl
+      simp only [A, Lp, Finset.mem_filter] at ha hl
+      omega
+    rw [← Finset.card_union_of_disjoint hdisj]
+    have hinj : Set.InjOn (fun k => k - 1) (A ∪ Lp) := by
+      intro a ha b hb h
+      simp only [A, Lp, Finset.coe_union, Finset.coe_filter, Set.mem_union, Set.mem_setOf_eq] at ha hb
+      simp only at h
+      omega
+    calc (A ∪ Lp).card = ((A ∪ Lp).image (fun k => k - 1)).card :=
+          (Finset.card_image_of_injOn (by rw [Finset.coe_union]; exact hinj)).symm
+      _ ≤ LE.card := Finset.card_le_card (fun x hx => by
+          obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx
+          simp only [A, Lp, R, Finset.mem_union, Finset.mem_filter, Finset.mem_range] at hk
+          simp only [LE, Finset.mem_filter, Finset.mem_range, R]
+          rcases hk with hk | hk
+          · exact ⟨by omega, hk.2.2.1, hk.2.2.2.1⟩
+          · exact ⟨by omega, hk.2.2.1, hk.2.2.2.1⟩)
+  have h1 : R.card ≤ LO.card + LE.card + Hi.card := by
+    calc R.card ≤ (LO ∪ LE ∪ Hi).card := Finset.card_le_card hcov
+      _ ≤ (LO ∪ LE).card + Hi.card := Finset.card_union_le _ _
+      _ ≤ LO.card + LE.card + Hi.card := by have := Finset.card_union_le LO LE; omega
+  have h3 : Hi.card ≤ A.card + B.card + C.card := by
+    calc Hi.card ≤ (A ∪ B ∪ C).card := Finset.card_le_card hHi
+      _ ≤ (A ∪ B).card + C.card := Finset.card_union_le _ _
+      _ ≤ A.card + B.card + C.card := by have := Finset.card_union_le A B; omega
+  have hE2 : E / 2 = h2 := by omega
+  rw [hE2]
+  omega
+
+/-- Exceptional-run lemma. If the mex at time `N` is `c ≥ 4`, every prime `q ∈ (2c/3, c)` entered
+before `N` right after a term above `c`. Apart from at most one `q` (the case `3q = 2c + 1`), that term
+is not a simple doubling `2(v + 1)` of a term `v < c`. So the primes in `(2c/3, c)` number at most
+`1 +` the steps from a non-doubling term above `c` down to a term below `c`. -/
+theorem exceptional_runs (N c : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) :
+    ((Finset.range c).filter (fun q => q.Prime ∧ 2 * c < 3 * q)).card ≤ 1 +
+      ((Finset.range N).filter (fun k => c < seqv k ∧ seqv (k + 1) < c ∧
+        ¬ (1 ≤ k ∧ seqv (k - 1) < c ∧ seqv k = 2 * (seqv (k - 1) + 1)))).card := by
+  obtain ⟨_, _, hlow⟩ := mex_spec N
+  rw [hmex] at hlow
+  set Q := (Finset.range c).filter (fun q => q.Prime ∧ 2 * c < 3 * q)
+  set X := (Finset.range N).filter (fun k => c < seqv k ∧ seqv (k + 1) < c ∧
+        ¬ (1 ≤ k ∧ seqv (k - 1) < c ∧ seqv k = 2 * (seqv (k - 1) + 1)))
+  have hidx : ∀ q ∈ Q, ∃ k < N, seqv (k + 1) = q := by
+    intro q hq
+    simp only [Q, Finset.mem_filter, Finset.mem_range] at hq
+    obtain ⟨i, hi, hiq⟩ := (mem_terms_iff N q).mp (hlow q hq.2.1.pos hq.1)
+    rcases i with _ | k
+    · simp [seqv, terms] at hiq
+      rw [← hiq] at hq
+      exact absurd hq.2.1 Nat.not_prime_one
+    · exact ⟨k, by omega, hiq⟩
+  choose! K hKN hKq using hidx
+  -- basic facts about the step into q
+  have hstep : ∀ q ∈ Q, ∃ m, seqv (K q) + 1 = q * m ∧ 2 ≤ m := by
+    intro q hq
+    have hqp : q.Prime := (Finset.mem_filter.mp hq).2.1
+    obtain ⟨_, _, hne, hg⟩ := next_cand _ (head_pos (K q))
+    have hne' : seqv (K q + 1) ≠ seqv (K q) + 1 := hne
+    have hg' : Nat.gcd (seqv (K q + 1)) (seqv (K q) + 1) ≠ 1 := hg
+    rw [hKq q hq] at hne' hg'
+    have hdvd : q ∣ seqv (K q) + 1 := by
+      rcases Nat.coprime_or_dvd_of_prime hqp (seqv (K q) + 1) with h | h
+      · exact absurd h hg'
+      · exact h
+    obtain ⟨m, hm⟩ := hdvd
+    refine ⟨m, hm, ?_⟩
+    rcases m with _ | _ | m
+    · omega
+    · rw [zero_add, mul_one] at hm; exact absurd hm.symm hne'
+    · omega
+  set Q2 := Q.filter (fun q => 3 * q = 2 * c + 1)
+  set Q1 := Q.filter (fun q => 3 * q ≠ 2 * c + 1)
+  have hQ1 : ∀ q ∈ Q1, K q ∈ X := by
+    intro q hq1
+    have hq : q ∈ Q := (Finset.mem_filter.mp hq1).1
+    have h3 : 3 * q ≠ 2 * c + 1 := (Finset.mem_filter.mp hq1).2
+    have hqc : q < c ∧ 2 * c < 3 * q := by
+      simp only [Q, Finset.mem_filter, Finset.mem_range] at hq; exact ⟨hq.1, hq.2.2⟩
+    obtain ⟨m, hm, hm2⟩ := hstep q hq
+    have h2q : q * 2 ≤ q * m := Nat.mul_le_mul_left q hm2
+    simp only [X, Finset.mem_filter, Finset.mem_range]
+    refine ⟨hKN q hq, by omega, by rw [hKq q hq]; exact hqc.1, ?_⟩
+    rintro ⟨_, hlt, hdbl⟩
+    have hm3 : 3 ≤ m := by
+      by_contra hcon
+      have : m = 2 := by omega
+      rw [this] at hm
+      omega
+    have h3q : q * 3 ≤ q * m := Nat.mul_le_mul_left q hm3
+    omega
+  have hinj : Set.InjOn K Q1 := by
+    intro a ha b hb h
+    have ha' : a ∈ Q := (Finset.mem_filter.mp ha).1
+    have hb' : b ∈ Q := (Finset.mem_filter.mp hb).1
+    rw [← hKq a ha', ← hKq b hb', h]
+  have hQ1c : Q1.card ≤ X.card := by
+    calc Q1.card = (Q1.image K).card := (Finset.card_image_of_injOn hinj).symm
+      _ ≤ X.card := Finset.card_le_card (fun x hx => by
+          obtain ⟨q, hq, rfl⟩ := Finset.mem_image.mp hx; exact hQ1 q hq)
+  have hQ2c : Q2.card ≤ 1 := by
+    apply Finset.card_le_one.mpr
+    intro a ha b hb
+    have := (Finset.mem_filter.mp ha).2
+    have := (Finset.mem_filter.mp hb).2
+    omega
+  have hsplit := Finset.card_filter_add_card_filter_not (s := Q) (fun q => 3 * q = 2 * c + 1)
+  change Q2.card + Q1.card = Q.card at hsplit
   omega
 
 end OMA.L_a347756
