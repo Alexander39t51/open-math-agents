@@ -3,7 +3,7 @@ import Mathlib
 -- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
 -- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear,
 -- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier, prime_doubling, hi_le, even_growth,
--- frontier_upper, even_frontier_odd_block, frontier_sharp, exceptional_runs, mex_budget.
+-- frontier_upper, even_frontier_odd_block, frontier_sharp, exceptional_runs, mex_budget, mex_budget_sg.
 
 namespace OMA.S_oeis_a347756
 noncomputable def next (l : List ℕ) : ℕ :=
@@ -1129,6 +1129,154 @@ theorem mex_budget (N c : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) :
     · left; exact ⟨hkN, by omega, hgt, hck, hdown⟩
   have h2 : X.card ≤ B.card + C.card :=
     (Finset.card_le_card hsub).trans (Finset.card_union_le _ _)
+  omega
+
+/-- Composite-mex budget, sieve form. If the mex at time `N` is `c ≥ 4`, then
+`#primes in (2c/3, c) ≤ 1 + SG + S + P`, where `SG` counts primes `p ∈ (c/2, c]` with `2p + 1` prime
+(pure number theory), and, among steps `i < N` landing above `c`, `S` counts those with
+`seqv (i-1) + 1` composite and `P` those with `seqv (i-1) + 1` prime but its double already used. -/
+theorem mex_budget_sg (N c : ℕ) (hc4 : 4 ≤ c) (hmex : mex N = c) :
+    ((Finset.range c).filter (fun q => q.Prime ∧ 2 * c < 3 * q)).card ≤ 1 +
+      ((Finset.range (c + 1)).filter (fun p => p.Prime ∧ (2 * p + 1).Prime ∧ c < 2 * p)).card +
+      ((Finset.range N).filter (fun i => 1 ≤ i ∧ c < seqv i ∧ ¬ (seqv (i - 1) + 1).Prime)).card +
+      ((Finset.range N).filter (fun i => 1 ≤ i ∧ c < seqv i ∧ (seqv (i - 1) + 1).Prime ∧
+        2 * (seqv (i - 1) + 1) ∈ terms (i - 1))).card := by
+  classical
+  have h1 := exceptional_runs N c hc4 hmex
+  obtain ⟨_, hcN, _⟩ := mex_spec N
+  rw [hmex] at hcN
+  have hne : ∀ m, m ≤ N → seqv m ≠ c := fun m hm h => hcN (terms_mono hm c (h ▸ seqv_mem m))
+  set X := (Finset.range N).filter (fun k => c < seqv k ∧ seqv (k + 1) < c ∧
+        ¬ (1 ≤ k ∧ seqv (k - 1) < c ∧ seqv k = 2 * (seqv (k - 1) + 1)))
+  set SG := (Finset.range (c + 1)).filter (fun p => p.Prime ∧ (2 * p + 1).Prime ∧ c < 2 * p)
+  set S := (Finset.range N).filter (fun i => 1 ≤ i ∧ c < seqv i ∧ ¬ (seqv (i - 1) + 1).Prime)
+  set P := (Finset.range N).filter (fun i => 1 ≤ i ∧ c < seqv i ∧ (seqv (i - 1) + 1).Prime ∧
+        2 * (seqv (i - 1) + 1) ∈ terms (i - 1))
+  -- a step is "bad" if it is in the run ending at k and is not a doubling
+  set bad : ℕ → ℕ → Prop := fun k i => i ≤ k ∧ (∀ m, i ≤ m → m ≤ k → c < seqv m) ∧ 1 ≤ i ∧
+    (¬ (seqv (i - 1) + 1).Prime ∨ 2 * (seqv (i - 1) + 1) ∈ terms (i - 1))
+  set X1 := X.filter (fun k => ∃ i, bad k i)
+  set X2 := X.filter (fun k => ¬ ∃ i, bad k i)
+  -- no two distinct run ends share a run
+  have hsep : ∀ k1 ∈ X, ∀ k2 ∈ X, ∀ i, i ≤ k1 → (∀ m, i ≤ m → m ≤ k2 → c < seqv m) → k1 ≤ k2 →
+      k1 = k2 := by
+    intro k1 hk1 k2 _ i hi hrun hle
+    by_contra hneq
+    have := hrun (k1 + 1) (by omega) (by omega)
+    simp only [X, Finset.mem_filter] at hk1
+    omega
+  have hX1 : X1.card ≤ (S ∪ P).card := by
+    have hex : ∀ k ∈ X1, ∃ i, bad k i := fun k hk => (Finset.mem_filter.mp hk).2
+    choose! I hI using hex
+    have hmap : ∀ k ∈ X1, I k ∈ S ∪ P := by
+      intro k hk
+      obtain ⟨hik, hrun, hi1, hdis⟩ := hI k hk
+      have hkX := (Finset.mem_filter.mp hk).1
+      have hkN : k < N := by simp only [X, Finset.mem_filter, Finset.mem_range] at hkX; exact hkX.1
+      have hc' := hrun (I k) le_rfl hik
+      simp only [S, P, Finset.mem_union, Finset.mem_filter, Finset.mem_range]
+      by_cases hp : (seqv (I k - 1) + 1).Prime
+      · right
+        refine ⟨by omega, hi1, hc', hp, ?_⟩
+        rcases hdis with h | h
+        · exact absurd hp h
+        · exact h
+      · left; exact ⟨by omega, hi1, hc', hp⟩
+    have hinj : Set.InjOn I X1 := by
+      intro a ha b hb h
+      have haX := (Finset.mem_filter.mp ha).1
+      have hbX := (Finset.mem_filter.mp hb).1
+      obtain ⟨hia, hruna, _, _⟩ := hI a ha
+      obtain ⟨hib, hrunb, _, _⟩ := hI b hb
+      rcases le_total a b with hab | hab
+      · exact hsep a haX b hbX (I b) (h ▸ hia) hrunb hab
+      · exact (hsep b hbX a haX (I a) (h ▸ hib) hruna hab).symm
+    calc X1.card = (X1.image I).card := (Finset.card_image_of_injOn hinj).symm
+      _ ≤ (S ∪ P).card := Finset.card_le_card (fun x hx => by
+          obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx; exact hmap k hk)
+  have hX2 : X2.card ≤ SG.card := by
+    -- the start of the run ending at k
+    have hstart : ∀ k ∈ X2, ∃ s, 1 ≤ s ∧ s ≤ k ∧ seqv (s - 1) < c ∧
+        (∀ m, s ≤ m → m ≤ k → c < seqv m) ∧ seqv (s - 1) + 1 ∈ SG := by
+      intro k hk
+      have hkX := (Finset.mem_filter.mp hk).1
+      have hnb := (Finset.mem_filter.mp hk).2
+      simp only [X, Finset.mem_filter, Finset.mem_range] at hkX
+      obtain ⟨hkN, hck, _, hnd⟩ := hkX
+      have hexr : ∃ s, s ≤ k ∧ ∀ m, s ≤ m → m ≤ k → c < seqv m :=
+        ⟨k, le_rfl, fun m h1 h2 => by rw [show m = k by omega]; exact hck⟩
+      set s := Nat.find hexr
+      have hs : s ≤ k ∧ ∀ m, s ≤ m → m ≤ k → c < seqv m := Nat.find_spec hexr
+      have hs1 : 1 ≤ s := by
+        by_contra h0
+        have : s = 0 := by omega
+        have := hs.2 0 (by omega) (by omega)
+        simp [seqv, terms] at this
+        omega
+      have hprev : seqv (s - 1) < c := by
+        have hmin := Nat.find_min hexr (show s - 1 < s by omega)
+        push Not at hmin
+        obtain ⟨m, hm1, hm2, hm3⟩ := hmin (by omega)
+        have hm : m = s - 1 := by
+          by_contra hm
+          have := hs.2 m (by omega) hm2
+          omega
+        subst hm
+        have := hne (s - 1) (by omega)
+        omega
+      -- step s is a doubling (not bad)
+      have hgood : ∀ i, s ≤ i → i ≤ k →
+          (seqv (i - 1) + 1).Prime ∧ 2 * (seqv (i - 1) + 1) ∉ terms (i - 1) := by
+        intro i hi1 hi2
+        by_contra hcon
+        apply hnb
+        refine ⟨i, hi2, fun m h1 h2 => hs.2 m (by omega) h2, by omega, ?_⟩
+        by_cases hp : (seqv (i - 1) + 1).Prime
+        · right
+          by_contra h2
+          exact hcon ⟨hp, h2⟩
+        · left; exact hp
+      obtain ⟨hp, hnot⟩ := hgood s le_rfl hs.1
+      have hdbl : seqv s = 2 * (seqv (s - 1) + 1) := by
+        have := prime_doubling (s - 1) hp hnot
+        rwa [Nat.sub_add_cancel hs1] at this
+      have hsk : s < k := by
+        by_contra hsk
+        have : s = k := by omega
+        apply hnd
+        refine ⟨by omega, ?_, ?_⟩
+        · rw [← this]; exact hprev
+        · rw [← this]; exact hdbl
+      obtain ⟨hp2, hnot2⟩ := hgood (s + 1) (by omega) (by omega)
+      simp only [Nat.add_sub_cancel] at hp2
+      rw [hdbl] at hp2
+      refine ⟨s, hs1, hs.1, hprev, hs.2, ?_⟩
+      simp only [SG, Finset.mem_filter, Finset.mem_range]
+      have hcs := hs.2 s le_rfl hs.1
+      rw [hdbl] at hcs
+      refine ⟨by omega, hp, ?_, by omega⟩
+      have : 2 * (seqv (s - 1) + 1) + 1 = 2 * (2 * (seqv (s - 1) + 1)) / 2 + 1 := by omega
+      simpa [Nat.mul_comm] using hp2
+    choose! St hSt using hstart
+    have hinj : Set.InjOn (fun k => seqv (St k - 1) + 1) X2 := by
+      intro a ha b hb h
+      have haX := (Finset.mem_filter.mp ha).1
+      have hbX := (Finset.mem_filter.mp hb).1
+      obtain ⟨ha1, hak, _, hruna, _⟩ := hSt a ha
+      obtain ⟨hb1, hbk, _, hrunb, _⟩ := hSt b hb
+      simp only at h
+      have hss : St a - 1 = St b - 1 := seqv_injective (by omega)
+      have hss' : St a = St b := by omega
+      rcases le_total a b with hab | hab
+      · exact hsep a haX b hbX (St b) (hss' ▸ hak) hrunb hab
+      · exact (hsep b hbX a haX (St a) (hss' ▸ hbk) hruna hab).symm
+    calc X2.card = (X2.image (fun k => seqv (St k - 1) + 1)).card :=
+          (Finset.card_image_of_injOn hinj).symm
+      _ ≤ SG.card := Finset.card_le_card (fun x hx => by
+          obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx; exact (hSt k hk).2.2.2.2)
+  have hsplit := Finset.card_filter_add_card_filter_not (s := X) (fun k => ∃ i, bad k i)
+  change X1.card + X2.card = X.card at hsplit
+  have hSP := Finset.card_union_le S P
   omega
 
 end OMA.L_a347756
