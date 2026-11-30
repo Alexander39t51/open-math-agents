@@ -1,7 +1,8 @@
 import Mathlib
 -- Kernel-checked groundwork for oeis-a347756 / oeis-a347755 (not a submission file).
 -- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
--- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear.
+-- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear,
+-- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier.
 
 namespace OMA.S_oeis_a347756
 noncomputable def next (l : List ℕ) : ℕ :=
@@ -477,5 +478,170 @@ theorem all_appear (m : ℕ) (hm : 0 < m) : ∃ k, seqv k = m := by
     have h := Nat.dvd_gcd hrm this
     intro h1; rw [h1] at h; exact hrp.one_lt.ne' (Nat.dvd_one.mp h)
   exact Set.infinite_range_of_injective hKinj (hfin.subset hsub)
+
+/-- (a) A term above a missing even number `E` follows an even term (or the term `E - 1`). -/
+lemma ahead_prev_even (k E : ℕ) (hE : Even E) (hE0 : 0 < E) (hEk : E ∉ terms k)
+    (h : E < seqv (k + 1)) : Even (seqv k) ∨ seqv k + 1 = E := by
+  by_contra hc
+  push Not at hc
+  obtain ⟨hodd, hne⟩ := hc
+  have hodd' : Odd (seqv k) := Nat.not_even_iff_odd.mp hodd
+  have hle : seqv (k + 1) ≤ E := by
+    rw [seqv_succ]
+    apply next_le_of k E hE0 hEk (Ne.symm hne)
+    have h2 : 2 ∣ Nat.gcd E (seqv k + 1) :=
+      Nat.dvd_gcd (even_iff_two_dvd.mp hE) (even_iff_two_dvd.mp (Odd.add_one hodd'))
+    show Nat.gcd E (seqv k + 1) ≠ 1
+    intro h1; rw [h1] at h2; omega
+  omega
+
+/-- (b) Window lemma: if `j = seqv k + 1` is composite with least prime `r`, and among the `g + 2`
+consecutive multiples of `r` just above `X` at most `g` have been used, then the next term is at most
+the top of that window. -/
+lemma window_le (k X g : ℕ) (hj : ¬ (seqv k + 1).Prime)
+    (hcount : (((Finset.range (g + 2)).image
+      (fun i => (seqv k + 1).minFac * (X / (seqv k + 1).minFac + 1 + i))).filter
+        (· ∈ terms k)).card ≤ g) :
+    seqv (k + 1) ≤ (seqv k + 1).minFac * (X / (seqv k + 1).minFac + g + 2) := by
+  set j := seqv k + 1 with hjdef
+  set r := j.minFac
+  have hj1 : j ≠ 1 := by have := seqv_pos k; omega
+  have hr : r.Prime := Nat.minFac_prime hj1
+  have hr0 : 0 < r := hr.pos
+  set S := (Finset.range (g + 2)).image (fun i => r * (X / r + 1 + i))
+  have hinj : Set.InjOn (fun i => r * (X / r + 1 + i)) (Finset.range (g + 2) : Set ℕ) := by
+    intro a _ b _ h
+    have := Nat.eq_of_mul_eq_mul_left hr0 h
+    omega
+  have hScard : S.card = g + 2 := by
+    rw [Finset.card_image_of_injOn hinj, Finset.card_range]
+  -- unused elements of S
+  have hF : 2 ≤ (S.filter (fun u => u ∉ terms k)).card := by
+    have := Finset.card_filter_add_card_filter_not (s := S) (fun u => u ∈ terms k)
+    omega
+  -- pick an unused element different from j
+  obtain ⟨u, huF, hune⟩ : ∃ u ∈ S.filter (fun u => u ∉ terms k), u ≠ j := by
+    by_contra hall
+    push Not at hall
+    have : S.filter (fun u => u ∉ terms k) ⊆ {j} := fun u hu => Finset.mem_singleton.mpr (hall u hu)
+    have := Finset.card_le_card this
+    simp at this; omega
+  simp only [S, Finset.mem_filter, Finset.mem_image, Finset.mem_range] at huF
+  obtain ⟨⟨i, hi, rfl⟩, hunot⟩ := huF
+  have hle : seqv (k + 1) ≤ r * (X / r + 1 + i) := by
+    rw [seqv_succ]
+    apply next_le_of k _ (by positivity) hunot hune
+    have : r ∣ Nat.gcd (r * (X / r + 1 + i)) j := Nat.dvd_gcd (dvd_mul_right _ _) (Nat.minFac_dvd j)
+    show Nat.gcd (r * (X / r + 1 + i)) j ≠ 1
+    intro h1; rw [h1] at this; exact hr.one_lt.ne' (Nat.dvd_one.mp this)
+  calc seqv (k + 1) ≤ r * (X / r + 1 + i) := hle
+    _ ≤ r * (X / r + g + 2) := Nat.mul_le_mul_left r (by omega)
+
+/-- Cunningham chains, mod 3: a chain `x (i+1) = 2 x i + 1` of primes above 3 of length 2 needs
+`x 0 ≡ 2 (mod 3)`. -/
+lemma chain_mod3 (x : ℕ → ℕ) (hx : ∀ i, x (i + 1) = 2 * x i + 1) (h0 : (x 0).Prime)
+    (h1 : (x 1).Prime) (hbig : 3 < x 0) : x 0 % 3 = 2 := by
+  have e1 : x 1 = 2 * x 0 + 1 := hx 0
+  by_contra hne
+  have hm : x 0 % 3 = 0 ∨ x 0 % 3 = 1 := by omega
+  rcases hm with hm | hm
+  · have : 3 ∣ x 0 := Nat.dvd_of_mod_eq_zero hm
+    rcases h0.eq_one_or_self_of_dvd 3 this with h | h <;> omega
+  · have : 3 ∣ x 1 := by rw [e1]; omega
+    rcases h1.eq_one_or_self_of_dvd 3 this with h | h <;> omega
+
+/-- Cunningham chains, mod 5: a chain of 4 primes above 5 needs `x 0 ≡ 4 (mod 5)`. -/
+lemma chain_mod5 (x : ℕ → ℕ) (hx : ∀ i, x (i + 1) = 2 * x i + 1)
+    (hp : ∀ i, i ≤ 3 → (x i).Prime) (hbig : 5 < x 0) : x 0 % 5 = 4 := by
+  have e1 : x 1 = 2 * x 0 + 1 := hx 0
+  have e2 : x 2 = 2 * x 1 + 1 := hx 1
+  have e3 : x 3 = 2 * x 2 + 1 := hx 2
+  have hmono : x 0 ≤ x 1 ∧ x 1 ≤ x 2 ∧ x 2 ≤ x 3 := by omega
+  have key : ∀ i, i ≤ 3 → ¬ 5 ∣ x i := by
+    intro i hi hd
+    rcases (hp i hi).eq_one_or_self_of_dvd 5 hd with h | h
+    · omega
+    · interval_cases i <;> omega
+  by_contra hne
+  have k0 := key 0 (by omega)
+  have k1 := key 1 (by omega)
+  have k2 := key 2 (by omega)
+  have k3 := key 3 le_rfl
+  rw [Nat.dvd_iff_mod_eq_zero] at k0 k1 k2 k3
+  rw [e3, e2, e1] at k3
+  rw [e2, e1] at k2
+  rw [e1] at k1
+  have hc : x 0 % 5 = 1 ∨ x 0 % 5 = 2 ∨ x 0 % 5 = 3 := by omega
+  rcases hc with hc | hc | hc <;> omega
+
+/-- (c) Even-frontier inequality: while an even `E` is missing at time `n`,
+`n ≤ (3/2) E + 1 + G`, where `G` counts the even terms above `E` so far. -/
+theorem even_frontier (n E : ℕ) (hE : Even E) (hE0 : 0 < E) (hEn : E ∉ terms n) :
+    n ≤ E + E / 2 + 1 + ((Finset.range (n + 1)).filter (fun k => Even (seqv k) ∧ E < seqv k)).card := by
+  have hnever : ∀ k ≤ n, seqv k ≠ E := fun k hk h => hEn ((mem_terms_iff n E).mpr ⟨k, hk, h⟩)
+  set R := Finset.range (n + 1)
+  set Od := R.filter (fun k => Odd (seqv k))
+  set Lo := R.filter (fun k => Even (seqv k) ∧ seqv k < E)
+  set Hi := R.filter (fun k => Even (seqv k) ∧ E < seqv k)
+  have hsplit : R.card ≤ Od.card + Lo.card + Hi.card := by
+    have : R ⊆ Od ∪ Lo ∪ Hi := by
+      intro k hk
+      have hkn : k ≤ n := by simp [R] at hk; omega
+      simp only [Od, Lo, Hi, Finset.mem_union, Finset.mem_filter]
+      rcases Nat.even_or_odd (seqv k) with he | ho
+      · rcases lt_or_gt_of_ne (hnever k hkn) with h | h
+        · exact Or.inl (Or.inr ⟨hk, he, h⟩)
+        · exact Or.inr ⟨hk, he, h⟩
+      · exact Or.inl (Or.inl ⟨hk, ho⟩)
+    calc R.card ≤ (Od ∪ Lo ∪ Hi).card := Finset.card_le_card this
+      _ ≤ (Od ∪ Lo).card + Hi.card := Finset.card_union_le _ _
+      _ ≤ Od.card + Lo.card + Hi.card := by have := Finset.card_union_le Od Lo; omega
+  have hR : R.card = n + 1 := Finset.card_range _
+  -- odd terms
+  have hOd : Od.card ≤ E + 2 := by
+    have hsub : Od ⊆ ((Finset.range n).filter (fun k => Odd ((terms k).headD 0) ∧
+        (terms k).headD 0 + 1 ≠ E)) ∪ {n} ∪ R.filter (fun k => seqv k + 1 = E) := by
+      intro k hk
+      simp only [Od, R, Finset.mem_filter, Finset.mem_range] at hk
+      simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_range, Finset.mem_singleton, R]
+      by_cases hkn : k = n
+      · exact Or.inl (Or.inr hkn)
+      · by_cases hj : seqv k + 1 = E
+        · exact Or.inr ⟨hk.1, hj⟩
+        · exact Or.inl (Or.inl ⟨by omega, hk.2, hj⟩)
+    have h1 := odd_terms_le n E hE hE0 hEn
+    have h3 : (R.filter (fun k => seqv k + 1 = E)).card ≤ 1 := by
+      apply Finset.card_le_one.mpr
+      intro a ha b hb
+      simp only [Finset.mem_filter] at ha hb
+      exact seqv_injective (by omega)
+    calc Od.card ≤ _ := Finset.card_le_card hsub
+      _ ≤ _ := Finset.card_union_le _ _
+      _ ≤ _ := by
+        have := Finset.card_union_le ((Finset.range n).filter (fun k => Odd ((terms k).headD 0) ∧
+          (terms k).headD 0 + 1 ≠ E)) {n}
+        simp only [Finset.card_singleton] at this
+        omega
+  -- even terms below E
+  have hLo : Lo.card ≤ E / 2 := by
+    have hmap : ∀ k ∈ Lo, seqv k / 2 ∈ Finset.Icc 1 (E / 2) := by
+      intro k hk
+      simp only [Lo, Finset.mem_filter] at hk
+      obtain ⟨_, ⟨t, ht⟩, hlt⟩ := hk
+      have := seqv_pos k
+      simp only [Finset.mem_Icc]; omega
+    have hinj : Set.InjOn (fun k => seqv k / 2) Lo := by
+      intro a ha b hb h
+      simp only [Lo, Finset.coe_filter, Set.mem_setOf_eq] at ha hb
+      obtain ⟨_, ⟨t, ht⟩, _⟩ := ha
+      obtain ⟨_, ⟨u, hu⟩, _⟩ := hb
+      apply seqv_injective
+      simp only at h
+      omega
+    calc Lo.card = (Lo.image (fun k => seqv k / 2)).card := (Finset.card_image_of_injOn hinj).symm
+      _ ≤ (Finset.Icc 1 (E / 2)).card := Finset.card_le_card (fun x hx => by
+          obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx; exact hmap k hk)
+      _ = E / 2 := by simp
+  omega
 
 end OMA.L_a347756
