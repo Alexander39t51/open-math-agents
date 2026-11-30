@@ -2,7 +2,8 @@ import Mathlib
 -- Kernel-checked groundwork for oeis-a347756 / oeis-a347755 (not a submission file).
 -- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
 -- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear,
--- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier, prime_doubling, hi_le, even_growth.
+-- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier, prime_doubling, hi_le, even_growth,
+-- frontier_upper, even_frontier_odd_block.
 
 namespace OMA.S_oeis_a347756
 noncomputable def next (l : List ℕ) : ℕ :=
@@ -734,6 +735,147 @@ theorem even_growth (n E : ℕ) (hE : Even E) (hE0 : 0 < E) (hEn : E ∉ terms n
         Even (seqv (k - 1)) ∧ E < seqv (k - 1))).card := by
   have h1 := even_frontier n E hE hE0 hEn
   have h2 := hi_le n E hE hE0 hEn
+  omega
+
+/-- F-upper: if every positive even number below `E` is used by time `n`, then
+`E ≤ n + 2 + U`, where `U` counts the unused odd numbers below `E`. -/
+theorem frontier_upper (n E : ℕ) (hall : ∀ e, 0 < e → e < E → Even e → e ∈ terms n) :
+    E ≤ n + 2 + ((Finset.range E).filter (fun o => Odd o ∧ o ∉ terms n)).card := by
+  -- the used numbers below E, as a finset, inject into the indices 0..n
+  set Used := (Finset.range E).filter (fun v => 0 < v ∧ v ∈ terms n)
+  have hUsed : Used.card ≤ n + 1 := by
+    have hsub : Used ⊆ (Finset.range (n + 1)).image seqv := by
+      intro v hv
+      simp only [Used, Finset.mem_filter] at hv
+      obtain ⟨k, hk, rfl⟩ := (mem_terms_iff n v).mp hv.2.2
+      exact Finset.mem_image.mpr ⟨k, Finset.mem_range.mpr (by omega), rfl⟩
+    calc Used.card ≤ _ := Finset.card_le_card hsub
+      _ ≤ (Finset.range (n + 1)).card := Finset.card_image_le
+      _ = n + 1 := Finset.card_range _
+  -- every v in [1, E) is used or is an unused odd number
+  set Un := (Finset.range E).filter (fun o => Odd o ∧ o ∉ terms n)
+  have hcover : (Finset.range E).filter (fun v => 0 < v) ⊆ Used ∪ Un := by
+    intro v hv
+    simp only [Finset.mem_filter, Finset.mem_range] at hv
+    simp only [Used, Un, Finset.mem_union, Finset.mem_filter, Finset.mem_range]
+    by_cases hm : v ∈ terms n
+    · exact Or.inl ⟨hv.1, hv.2, hm⟩
+    · rcases Nat.even_or_odd v with he | ho
+      · exact absurd (hall v hv.2 hv.1 he) hm
+      · exact Or.inr ⟨hv.1, ho, hm⟩
+  have hpos : ((Finset.range E).filter (fun v => 0 < v)).card = E - 1 := by
+    have : (Finset.range E).filter (fun v => 0 < v) = Finset.Ioo 0 E := by
+      ext v; simp [Finset.mem_Ioo]; omega
+    rw [this]; simp
+  have := Finset.card_le_card hcover
+  have := Finset.card_union_le Used Un
+  omega
+
+/-- Linear bound for the even frontier while an odd multiple of an odd prime is missing: if `c` is
+missing at time `n`, `p` is an odd prime dividing `c`, and every positive even number below `E` is
+used, then `E / (2p) ≤ c + 3`. (Each even `v < E` with `p ∣ v + 1` is followed by a term `≤ c`.) -/
+theorem even_frontier_odd_block (n c p E : ℕ) (hp : p.Prime) (hp2 : p ≠ 2) (hpc : p ∣ c)
+    (hc0 : 0 < c) (hc : c ∉ terms n)
+    (hall : ∀ e, 0 < e → e < E → Even e → e ∈ terms n) : E / (2 * p) ≤ c + 3 := by
+  have hp3 : 3 ≤ p := by have := hp.two_le; omega
+  have hpodd : Odd p := hp.odd_of_ne_two hp2
+  -- the even numbers v_i = (2i+1)p - 1 for i < E/(2p) are positive, even, below E, with p | v_i + 1
+  set M := E / (2 * p)
+  have hv : ∀ i < M, 0 < (2 * i + 1) * p - 1 ∧ (2 * i + 1) * p - 1 < E ∧
+      Even ((2 * i + 1) * p - 1) ∧ p ∣ (2 * i + 1) * p - 1 + 1 := by
+    intro i hi
+    have h1 : p ≤ (2 * i + 1) * p := Nat.le_mul_of_pos_left p (by omega)
+    have h2 : (2 * i + 1) * p ≤ E := by
+      have hA : (2 * i + 1) * p ≤ 2 * p * M := by
+        calc (2 * i + 1) * p ≤ (2 * M) * p := Nat.mul_le_mul_right p (by omega)
+          _ = 2 * p * M := by ring
+      calc (2 * i + 1) * p ≤ 2 * p * M := hA
+        _ = M * (2 * p) := by ring
+        _ ≤ E := Nat.div_mul_le_self E (2 * p)
+    refine ⟨by omega, by omega, ?_, ?_⟩
+    · obtain ⟨t, ht⟩ := hpodd
+      refine ⟨i * p + t, ?_⟩
+      have : (2 * i + 1) * p = 2 * (i * p) + 2 * t + 1 := by rw [ht]; ring
+      omega
+    · rw [Nat.sub_add_cancel (by omega)]; exact dvd_mul_left _ _
+  -- each is a term at some index; for indices < n its successor is at most c
+  have hidx : ∀ i < M, ∃ k ≤ n, seqv k = (2 * i + 1) * p - 1 := by
+    intro i hi
+    obtain ⟨h0, hE, he, _⟩ := hv i hi
+    exact (mem_terms_iff n _).mp (hall _ h0 hE he)
+  choose! K hKn hK using hidx
+  set I := (Finset.range M).filter (fun i => K i < n ∧ (2 * i + 1) * p - 1 + 1 ≠ c)
+  have hImap : ∀ i ∈ I, seqv (K i + 1) ∈ Finset.Icc 1 c := by
+    intro i hi
+    simp only [I, Finset.mem_filter, Finset.mem_range] at hi
+    obtain ⟨hiM, hKlt, hne⟩ := hi
+    have hcK : c ∉ terms (K i) := fun h => hc (terms_mono (by omega) c h)
+    have hle : seqv (K i + 1) ≤ c := by
+      rw [seqv_succ]
+      apply next_le_of (K i) c hc0 hcK
+      · show c ≠ seqv (K i) + 1
+        rw [hK i hiM]; exact Ne.symm hne
+      · show Nat.gcd c (seqv (K i) + 1) ≠ 1
+        rw [hK i hiM]
+        have := Nat.dvd_gcd hpc (hv i hiM).2.2.2
+        intro h1; rw [h1] at this; exact hp.one_lt.ne' (Nat.dvd_one.mp this)
+    simp only [Finset.mem_Icc]; exact ⟨seqv_pos _, hle⟩
+  have hIinj : Set.InjOn (fun i => seqv (K i + 1)) I := by
+    intro a ha b hb h
+    simp only [I, Finset.coe_filter, Set.mem_setOf_eq, Finset.mem_range] at ha hb
+    have h1 : K a + 1 = K b + 1 := seqv_injective h
+    have h2 : seqv (K a) = seqv (K b) := by rw [show K a = K b by omega]
+    rw [hK a ha.1, hK b hb.1] at h2
+    have h3 : (2 * a + 1) * p = (2 * b + 1) * p := by
+      have := Nat.le_mul_of_pos_left p (show 0 < 2 * a + 1 by omega)
+      have := Nat.le_mul_of_pos_left p (show 0 < 2 * b + 1 by omega)
+      omega
+    have := Nat.eq_of_mul_eq_mul_right hp.pos h3
+    omega
+  have hIcard : I.card ≤ c := by
+    calc I.card = (I.image (fun i => seqv (K i + 1))).card := (Finset.card_image_of_injOn hIinj).symm
+      _ ≤ (Finset.Icc 1 c).card := Finset.card_le_card (fun x hx => by
+          obtain ⟨i, hi, rfl⟩ := Finset.mem_image.mp hx; exact hImap i hi)
+      _ = c := by simp
+  -- the excluded indices: K i = n (at most one) or v_i + 1 = c (at most one)
+  have hrest : ((Finset.range M).filter (fun i => ¬ (K i < n ∧ (2 * i + 1) * p - 1 + 1 ≠ c))).card ≤ 2 := by
+    have hsub : (Finset.range M).filter (fun i => ¬ (K i < n ∧ (2 * i + 1) * p - 1 + 1 ≠ c)) ⊆
+        (Finset.range M).filter (fun i => K i = n) ∪
+          (Finset.range M).filter (fun i => (2 * i + 1) * p - 1 + 1 = c) := by
+      intro i hi
+      simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_union] at hi ⊢
+      by_cases h : K i < n
+      · exact Or.inr ⟨hi.1, by tauto⟩
+      · exact Or.inl ⟨hi.1, by have := hKn i hi.1; omega⟩
+    have hA : ((Finset.range M).filter (fun i => K i = n)).card ≤ 1 := by
+      apply Finset.card_le_one.mpr
+      intro a ha b hb
+      simp only [Finset.mem_filter, Finset.mem_range] at ha hb
+      have h2 : seqv (K a) = seqv (K b) := by rw [ha.2, hb.2]
+      rw [hK a ha.1, hK b hb.1] at h2
+      have h3 : (2 * a + 1) * p = (2 * b + 1) * p := by
+        have := Nat.le_mul_of_pos_left p (show 0 < 2 * a + 1 by omega)
+        have := Nat.le_mul_of_pos_left p (show 0 < 2 * b + 1 by omega)
+        omega
+      have := Nat.eq_of_mul_eq_mul_right hp.pos h3
+      omega
+    have hB : ((Finset.range M).filter (fun i => (2 * i + 1) * p - 1 + 1 = c)).card ≤ 1 := by
+      apply Finset.card_le_one.mpr
+      intro a ha b hb
+      simp only [Finset.mem_filter, Finset.mem_range] at ha hb
+      have h3 : (2 * a + 1) * p = (2 * b + 1) * p := by
+        have := Nat.le_mul_of_pos_left p (show 0 < 2 * a + 1 by omega)
+        have := Nat.le_mul_of_pos_left p (show 0 < 2 * b + 1 by omega)
+        omega
+      have := Nat.eq_of_mul_eq_mul_right hp.pos h3
+      omega
+    calc _ ≤ _ := Finset.card_le_card hsub
+      _ ≤ _ := Finset.card_union_le _ _
+      _ ≤ 2 := by omega
+  have hsplit := Finset.card_filter_add_card_filter_not (s := Finset.range M)
+    (fun i => K i < n ∧ (2 * i + 1) * p - 1 + 1 ≠ c)
+  rw [Finset.card_range] at hsplit
+  change I.card + _ = M at hsplit
   omega
 
 end OMA.L_a347756
