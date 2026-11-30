@@ -443,6 +443,103 @@ theorem large_prime_ticket_one {B q d l : ℕ} (hB : 0 < B) (hq : q.Prime) (hd :
     have : B * (q + 1) = B * q + B := by ring
     omega
 
+/-- **Large prime ticket with a divisor `g ≥ 2` of `q + 1`.** `n = B q`, `q` a prime not
+dividing `B`, `g d = q + 1`.  If `ℓ ≥ g B` is a prime dividing `B q - d = ((gB - 1) q - 1)/g`
+and `ℓ² ∤ d + (ℓ - 1) B q`, then `m = (ℓ + 1)(q + 1)/g - B q` is a witness.
+(`g = 2` is `large_prime_ticket_one`; `g = 4` is available when `q ≡ 3 mod 4`, and so on, giving
+several independent tickets for the same `n`.) -/
+theorem large_prime_ticket_g {B q d g l : ℕ} (hB : 0 < B) (hq : q.Prime) (hg : 2 ≤ g)
+    (hd : g * d = q + 1) (hqB : ¬ q ∣ B) (hl : l.Prime) (hlB : g * B ≤ l)
+    (hlZ : l ∣ B * q - d) (hsq : ¬ l ^ 2 ∣ d + (l - 1) * (B * q)) :
+    ∃ m : ℕ, 0 < m ∧ m + B * q ∣ sigma 1 (m * (B * q)) := by
+  have hq2 := hq.two_le
+  have hl2 := hl.two_le
+  have hd1 : 1 ≤ d := by
+    rcases Nat.eq_zero_or_pos d with h | h
+    · subst h; omega
+    · exact h
+  have hdq : d < q := by
+    have : 2 * d ≤ g * d := Nat.mul_le_mul_right _ hg
+    omega
+  have hdn : d < B * q := lt_of_lt_of_le hdq (Nat.le_mul_of_pos_left q hB)
+  obtain ⟨i, hi⟩ := hlZ
+  have hBq : B * q = d + l * i := by omega
+  have hi1 : 1 ≤ i := by
+    rcases Nat.eq_zero_or_pos i with h | h
+    · subst h; omega
+    · exact h
+  have hs1 : sigma 1 (l ^ 1) = l + 1 := by
+    rw [pow_one, sigma_one_apply, hl.sum_divisors]
+  have hsq' : sigma 1 q = q + 1 := by rw [sigma_one_apply, hq.sum_divisors]
+  have hlBn : ¬ l ∣ B := fun h => by
+    have := Nat.le_of_dvd hB h
+    have : 2 * B ≤ g * B := Nat.mul_le_mul_right _ hg
+    omega
+  have hval1 : l ^ 1 ∣ d + (l - 1) * (B * q) := by
+    rw [pow_one]
+    refine ⟨B * q - i, ?_⟩
+    have h1 : (l - 1) * (B * q) + B * q = l * (B * q) := by
+      have : l = (l - 1) + 1 := by omega
+      generalize l - 1 = z at *
+      rw [this]; ring
+    have h2 : l * (B * q - i) = l * (B * q) - l * i := Nat.mul_sub _ _ _
+    have h3 : l * i ≤ l * (B * q) := by
+      have : i ≤ B * q := by nlinarith
+      exact Nat.mul_le_mul_left _ this
+    omega
+  have hlq : ¬ l ∣ q := by
+    intro h
+    have hlq' : l = q := (Nat.prime_dvd_prime_iff_eq hl hq).1 h
+    subst hlq'
+    have h2 : l ∣ d + (l - 1) * (B * l) := by simpa using hval1
+    have h3 : l ∣ (l - 1) * (B * l) := ⟨(l - 1) * B, by ring⟩
+    have h4 : l ∣ d := (Nat.dvd_add_left h3).1 h2
+    have := Nat.le_of_dvd (by omega) h4
+    omega
+  have hqd : ¬ q ∣ d := fun h => by
+    have := Nat.le_of_dvd (by omega) h; omega
+  have hqs : ¬ q ∣ l + 1 := by
+    rintro ⟨j, hj⟩
+    -- q (g j i + 1) = (g i - 1) + g B q
+    have hgi : 1 ≤ g * i := Nat.mul_pos (by omega) hi1
+    have hkey : q * (g * j * i + 1) = (g * i - 1) + g * (B * q) := by
+      have e1 : q * (g * j * i + 1) = g * i * (q * j) + q := by ring
+      rw [e1, ← hj]
+      have e2 : g * i * (l + 1) = g * (l * i) + g * i := by ring
+      have e3 : g * (B * q) = g * d + g * (l * i) := by rw [hBq]; ring
+      omega
+    have hdiv : q ∣ g * i - 1 := by
+      have h1 : q ∣ (g * i - 1) + g * (B * q) := ⟨_, hkey.symm⟩
+      exact (Nat.dvd_add_left ⟨g * B, by ring⟩).1 h1
+    have hpos : 0 < g * i - 1 := by
+      have : 2 * 1 ≤ g * i := Nat.mul_le_mul hg hi1
+      omega
+    have hle := Nat.le_of_dvd hpos hdiv
+    -- g i ≥ q + 1 = g d, so i ≥ d
+    have hid : d ≤ i := by
+      by_contra hlt
+      rw [not_le] at hlt
+      have : g * i + g ≤ g * d := by
+        have : i + 1 ≤ d := hlt
+        calc g * i + g = g * (i + 1) := by ring
+          _ ≤ g * d := Nat.mul_le_mul_left _ this
+      omega
+    have h5 : g * B * d ≤ l * i := Nat.mul_le_mul hlB hid
+    have e : g * B * d = B * (q + 1) := by rw [← hd]; ring
+    have : B * (q + 1) = B * q + B := by ring
+    omega
+  refine free_prime_factor (E := B) (V := q) (d := d) (l := l) (c := 1) hl hlBn hlq
+    ((hq.coprime_iff_not_dvd).2 hqB) ?_ hval1 hsq ?_ ?_
+  · rw [hsq']; exact ⟨g, by rw [← hd]; ring⟩
+  · rw [hs1]
+    exact (Nat.Coprime.mul_right ((hq.coprime_iff_not_dvd).2 hqs)
+      ((hq.coprime_iff_not_dvd).2 hqd)).symm
+  · rw [hs1]
+    have h1 : (g * B + 1) * d ≤ (l + 1) * d := Nat.mul_le_mul_right _ (by omega)
+    have h2 : (g * B + 1) * d = B * (q + 1) + d := by rw [← hd]; ring
+    have h3 : B * (q + 1) = B * q + B := by ring
+    omega
+
 end A248008
 
 #print axioms A248008.mersenne_block_prime
@@ -452,3 +549,4 @@ end A248008
 #print axioms A248008.block124_three
 #print axioms A248008.large_prime_ticket
 #print axioms A248008.large_prime_ticket_one
+#print axioms A248008.large_prime_ticket_g
