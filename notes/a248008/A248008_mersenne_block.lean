@@ -337,6 +337,112 @@ theorem block124_three {q : ℕ} (hq : q.Prime) (hq3 : q % 3 = 1) (hq9 : q % 9 �
     exact Nat.Coprime.mul_right h31 hqq
   · rw [hs3]; omega
 
+lemma succ_le_sigma_prime_pow {l c : ℕ} (hl : l.Prime) (hc : 1 ≤ c) : l + 1 ≤ sigma 1 (l ^ c) := by
+  have h := sigma_prime_pow_pred hl c
+  have hl2 := hl.two_le
+  have hpow : l ^ 2 ≤ l ^ (c + 1) := Nat.pow_le_pow_right (by omega) (by omega)
+  by_contra hlt
+  rw [not_le] at hlt
+  have h1 : sigma 1 (l ^ c) ≤ l := by omega
+  have h2 : sigma 1 (l ^ c) * (l - 1) ≤ l * (l - 1) := Nat.mul_le_mul_right _ h1
+  have h3 : l * (l - 1) + l = l ^ 2 := by
+    have : l = (l - 1) + 1 := by omega
+    generalize l - 1 = z at *
+    rw [this]; ring
+  omega
+
+/-- **Large prime ticket.** `n = B · q` with `q` an odd prime not dividing `B`; `B` is arbitrary.
+Put `d = (q + 1)/2`. Let `ℓ ≥ 2B` be a prime with `ℓ^c ∥ d + (ℓ - 1) n`, `c ≥ 1` (any prime
+factor `ℓ ≥ 2B` of `n - d = ((2B - 1) q - 1)/2` qualifies). If `q ∤ σ(ℓ^c)`, then
+`m = σ(ℓ^c) (q + 1)/2 - B q` is a witness.  For a fixed `B` the hypothesis can only fail when
+`((2B - 1) q - 1)/2` has no prime factor `≥ 2B`, which happens for few primes `q`. -/
+theorem large_prime_ticket {B q d l c : ℕ} (hB : 0 < B) (hq : q.Prime) (hd : 2 * d = q + 1)
+    (hqB : ¬ q ∣ B) (hl : l.Prime) (hlB : 2 * B ≤ l) (hc : 1 ≤ c)
+    (hval1 : l ^ c ∣ d + (l - 1) * (B * q)) (hval2 : ¬ l ^ (c + 1) ∣ d + (l - 1) * (B * q))
+    (hqs : ¬ q ∣ sigma 1 (l ^ c)) :
+    ∃ m : ℕ, 0 < m ∧ m + B * q ∣ sigma 1 (m * (B * q)) := by
+  have hq2 := hq.two_le
+  have hd1 : 1 ≤ d := by omega
+  have hdq : d < q := by omega
+  have hsq : sigma 1 q = q + 1 := by rw [sigma_one_apply, hq.sum_divisors]
+  have hlBn : ¬ l ∣ B := fun h => by
+    have := Nat.le_of_dvd hB h; omega
+  have hlq : ¬ l ∣ q := by
+    intro h
+    have hlq' : l = q := (Nat.prime_dvd_prime_iff_eq hl hq).1 h
+    subst hlq'
+    have h1 : l ∣ l ^ c := dvd_pow_self l (by omega)
+    have h2 : l ∣ d + (l - 1) * (B * l) := h1.trans hval1
+    have h3 : l ∣ (l - 1) * (B * l) := ⟨(l - 1) * B, by ring⟩
+    have h4 : l ∣ d := (Nat.dvd_add_left h3).1 h2
+    have := Nat.le_of_dvd (by omega) h4
+    omega
+  have hqd : ¬ q ∣ d := fun h => by
+    have := Nat.le_of_dvd (by omega) h; omega
+  refine free_prime_factor (E := B) (V := q) (d := d) (l := l) (c := c) hl hlBn hlq
+    ((hq.coprime_iff_not_dvd).2 hqB) ?_ hval1 hval2 ?_ ?_
+  · rw [hsq]; exact ⟨2, by omega⟩
+  · exact (Nat.Coprime.mul_right ((hq.coprime_iff_not_dvd).2 hqs)
+      ((hq.coprime_iff_not_dvd).2 hqd)).symm
+  · have hs := succ_le_sigma_prime_pow hl hc
+    have h1 : (2 * B + 1) * d ≤ sigma 1 (l ^ c) * d := Nat.mul_le_mul_right _ (by omega)
+    have h2 : 2 * (B * q) < 2 * ((2 * B + 1) * d) := by
+      have : 2 * ((2 * B + 1) * d) = (2 * B + 1) * (q + 1) := by rw [← hd]; ring
+      rw [this]; nlinarith
+    omega
+
+/-- **Large prime ticket, simple form.** `n = B q`, `q` an odd prime not dividing `B`,
+`d = (q + 1)/2`.  If `ℓ ≥ 2B` is a prime dividing `B q - d = ((2B - 1) q - 1)/2` and
+`ℓ² ∤ d + (ℓ - 1) B q`, then `m = (ℓ + 1)(q + 1)/2 - B q` is a witness.  The condition
+`q ∤ ℓ + 1` is automatic. -/
+theorem large_prime_ticket_one {B q d l : ℕ} (hB : 0 < B) (hq : q.Prime) (hd : 2 * d = q + 1)
+    (hqB : ¬ q ∣ B) (hl : l.Prime) (hlB : 2 * B ≤ l) (hlZ : l ∣ B * q - d)
+    (hsq : ¬ l ^ 2 ∣ d + (l - 1) * (B * q)) :
+    ∃ m : ℕ, 0 < m ∧ m + B * q ∣ sigma 1 (m * (B * q)) := by
+  have hq2 := hq.two_le
+  have hl2 := hl.two_le
+  have hd1 : 1 ≤ d := by omega
+  have hdq : d < q := by omega
+  have hdn : d < B * q := lt_of_lt_of_le hdq (Nat.le_mul_of_pos_left q hB)
+  obtain ⟨i, hi⟩ := hlZ
+  have hBq : B * q = d + l * i := by omega
+  have hi1 : 1 ≤ i := by
+    rcases Nat.eq_zero_or_pos i with h | h
+    · subst h; omega
+    · exact h
+  have hs1 : sigma 1 (l ^ 1) = l + 1 := by
+    rw [pow_one, sigma_one_apply, hl.sum_divisors]
+  refine large_prime_ticket (c := 1) hB hq hd hqB hl hlB le_rfl ?_ hsq ?_
+  · -- ℓ ∣ d + (ℓ - 1) n = ℓ n - (n - d)
+    rw [pow_one]
+    refine ⟨B * q - i, ?_⟩
+    have h1 : (l - 1) * (B * q) + B * q = l * (B * q) := by
+      have : l = (l - 1) + 1 := by omega
+      generalize l - 1 = z at *
+      rw [this]; ring
+    have h2 : l * (B * q - i) = l * (B * q) - l * i := Nat.mul_sub _ _ _
+    have h3 : l * i ≤ l * (B * q) := by
+      have : i ≤ B * q := by nlinarith
+      exact Nat.mul_le_mul_left _ this
+    omega
+  · rw [hs1]
+    rintro ⟨j, hj⟩
+    -- q (2 j i + 1) = 2 B q + 2 i - 1, so q ∣ 2 i - 1 and i ≥ d
+    have hkey : q * (2 * j * i + 1) = (2 * i - 1) + 2 * (B * q) := by
+      have e1 : q * (2 * j * i + 1) = 2 * i * (q * j) + q := by ring
+      rw [e1, ← hj]
+      have e2 : 2 * i * (l + 1) = 2 * (l * i) + 2 * i := by ring
+      omega
+    have hdiv : q ∣ 2 * i - 1 := by
+      have h1 : q ∣ (2 * i - 1) + 2 * (B * q) := ⟨_, hkey.symm⟩
+      exact (Nat.dvd_add_left ⟨2 * B, by ring⟩).1 h1
+    have hle := Nat.le_of_dvd (by omega) hdiv
+    have hid : d ≤ i := by omega
+    have : 2 * B * d ≤ l * i := Nat.mul_le_mul hlB hid
+    have e : 2 * B * d = B * (q + 1) := by rw [← hd]; ring
+    have : B * (q + 1) = B * q + B := by ring
+    omega
+
 end A248008
 
 #print axioms A248008.mersenne_block_prime
@@ -344,3 +450,5 @@ end A248008
 #print axioms A248008.two_shift_pair
 #print axioms A248008.free_prime_factor
 #print axioms A248008.block124_three
+#print axioms A248008.large_prime_ticket
+#print axioms A248008.large_prime_ticket_one
