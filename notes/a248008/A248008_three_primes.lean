@@ -414,8 +414,136 @@ theorem merge_one_class {E x V : ℕ} (hx : x.Prime) (hx2 : x ≠ 2) (hE : 0 < E
       _ ≤ (x ^ 2 + x + 1) * sigma 1 V := Nat.mul_le_mul_left _ hVle
   omega
 
+set_option maxHeartbeats 3000000 in
+/-- **Two merged primes, any collision-free `V` in the class.** `n = E · p q · V`, `p, q` primes
+`≡ 2 (mod 3)`, every prime of `V` is `≡ 2 (mod 3)`, `gcd(V, σ(V)) = 1`, `σ(V) = 6u` with
+`p q ∣ u`, and `6E ≤ p q`.  One of `D₀, 2D₀, 3D₀` minus `n` is a witness,
+`D₀ = σ(p²) σ(q²) u`.  `E` is otherwise arbitrary: surplus colliding primes can be put there. -/
+theorem two_merged_class {E p q V u : ℕ} (hp : p.Prime) (hq : q.Prime)
+    (hp3 : p % 3 = 2) (hq3 : q % 3 = 2) (hp2 : p ≠ 2) (hq2 : q ≠ 2) (hpq : p ≠ q)
+    (hE : 0 < E) (hV : 0 < V) (hpV : ¬ p ∣ V) (hqV : ¬ q ∣ V)
+    (hEpq : Nat.Coprime (p * q) E) (hVE : Nat.Coprime V E)
+    (hVs : Nat.Coprime V (sigma 1 V)) (hcl : ∀ y : ℕ, y.Prime → y ∣ V → y % 3 = 2)
+    (hu : sigma 1 V = 6 * u) (hpqu : p * q ∣ u) (hsz : 6 * E ≤ p * q) :
+    ∃ m : ℕ, 0 < m ∧ m + E * (p * q * V) ∣ sigma 1 (m * (E * (p * q * V))) := by
+  have hp5 : 5 ≤ p := by
+    have := hp.two_le
+    by_contra h
+    rw [not_le] at h
+    interval_cases p <;> omega
+  have hq5 : 5 ≤ q := by
+    have := hq.two_le
+    by_contra h
+    rw [not_le] at h
+    interval_cases q <;> omega
+  have cpq : Nat.Coprime p q := (Nat.coprime_primes hp hq).2 hpq
+  have cpV : Nat.Coprime p V := (hp.coprime_iff_not_dvd).2 hpV
+  have cqV : Nat.Coprime q V := (hq.coprime_iff_not_dvd).2 hqV
+  have cpE : Nat.Coprime p E := Nat.Coprime.coprime_mul_right hEpq
+  have cqE : Nat.Coprime q E := Nat.Coprime.coprime_mul_left hEpq
+  have hsK : sigma 1 (p * q * (p * q * 1)) = (p ^ 2 + p + 1) * (q ^ 2 + q + 1) := by
+    rw [show p * q * (p * q * 1) = p ^ 2 * q ^ 2 by ring,
+      isMultiplicative_sigma.map_mul_of_coprime (Nat.Coprime.pow _ _ cpq),
+      sigma_prime_sq' hp, sigma_prime_sq' hq]
+  have hVcyc : ∀ x : ℕ, Nat.Coprime V (x ^ 2 + x + 1) := by
+    intro x
+    refine Nat.coprime_of_dvd ?_
+    intro y hy hyV hyx
+    exact not_dvd_cyclo_three hy (hcl y hy hyV) hyx
+  set D0 := (p ^ 2 + p + 1) * (q ^ 2 + q + 1) * u with hD0
+  have hres := unified_merge_H (E := E) (k := p * q) (t := 1) (V := V) (D0 := D0) (L := 6)
+    ({p, q} : Finset ℕ) ({1, 2, 3} : Finset ℕ)
+    (by rw [Finset.card_pair hpq]; decide)
+    (Nat.mul_pos hp.pos hq.pos)
+    (by
+      intro h hh
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hh
+      rcases hh with rfl | rfl | rfl <;> norm_num)
+    (by
+      intro h hh
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hh
+      rcases hh with rfl | rfl | rfl <;> norm_num)
+    (by
+      intro x hx h hh h' hh' hlt hdvd
+      have hx5 : 5 ≤ x := by
+        simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+        rcases hx with rfl | rfl <;> assumption
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hh hh'
+      have hpos : 0 < h' - h := by omega
+      have hle := Nat.le_of_dvd hpos hdvd
+      rcases hh with rfl | rfl | rfl <;> rcases hh' with rfl | rfl | rfl <;> omega)
+    (by rw [mul_one]; exact Nat.Coprime.mul_left cpV cqV)
+    (by rw [mul_one]; exact hEpq) hVE
+    (by
+      intro x hx
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+      rcases hx with rfl | rfl <;> assumption)
+    (by
+      intro x hx hd
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+      rcases hx with rfl | rfl
+      · have h' : x * x ∣ x * (E * q * V) := by
+          rw [← pow_two, show x * (E * q * V) = E * (x * q * 1) * V by ring]; exact hd
+        have h'' : x ∣ E * q * V := Nat.dvd_of_mul_dvd_mul_left hp.pos h'
+        rcases (hp.dvd_mul).1 h'' with h3 | h3
+        · rcases (hp.dvd_mul).1 h3 with h4 | h4
+          · exact hp.one_lt.ne' (Nat.dvd_one.1 (cpE ▸ Nat.dvd_gcd (dvd_refl x) h4))
+          · exact hpq ((Nat.prime_dvd_prime_iff_eq hp hq).1 h4)
+        · exact hpV h3
+      · have h' : x * x ∣ x * (E * p * V) := by
+          rw [← pow_two, show x * (E * p * V) = E * (p * x * 1) * V by ring]; exact hd
+        have h'' : x ∣ E * p * V := Nat.dvd_of_mul_dvd_mul_left hq.pos h'
+        rcases (hq.dvd_mul).1 h'' with h3 | h3
+        · rcases (hq.dvd_mul).1 h3 with h4 | h4
+          · exact hq.one_lt.ne' (Nat.dvd_one.1 (cqE ▸ Nat.dvd_gcd (dvd_refl x) h4))
+          · exact hpq ((Nat.prime_dvd_prime_iff_eq hq hp).1 h4).symm
+        · exact hqV h3)
+    (by rw [hsK, hu, hD0]; exact dvd_of_eq (by ring))
+    (by rw [hD0]; exact Dvd.dvd.mul_left hpqu _)
+    (by
+      intro x hx hxd
+      right
+      refine ⟨fun h => hx.one_lt.ne' (Nat.dvd_one.1 h), Or.inl ?_⟩
+      rw [mul_one] at hxd
+      simp only [Finset.mem_insert, Finset.mem_singleton]
+      rcases (hx.dvd_mul).1 hxd with h | h
+      · exact Or.inl ((Nat.prime_dvd_prime_iff_eq hx hp).1 h)
+      · exact Or.inr ((Nat.prime_dvd_prime_iff_eq hx hq).1 h))
+    (by
+      have e : D0 * 6 = (p ^ 2 + p + 1) * (q ^ 2 + q + 1) * sigma 1 V := by rw [hD0, hu]; ring
+      rw [e]
+      exact (Nat.Coprime.mul_right (Nat.Coprime.mul_right (hVcyc p) (hVcyc q)) hVs).symm)
+    (by
+      have e : E * (p * q * 1) * V = E * (p * q * V) := by ring
+      rw [e, hD0]
+      have hVle : V ≤ sigma 1 V := self_le_sigma hV
+      have h6 : 6 * (E * (p * q * V)) < 6 * ((p ^ 2 + p + 1) * (q ^ 2 + q + 1) * u) := by
+        have e2 : 6 * ((p ^ 2 + p + 1) * (q ^ 2 + q + 1) * u) =
+            (p ^ 2 + p + 1) * (q ^ 2 + q + 1) * sigma 1 V := by rw [hu]; ring
+        rw [e2]
+        have hA : p * p < p ^ 2 + p + 1 := by nlinarith
+        have hB : q * q ≤ q ^ 2 + q + 1 := by nlinarith
+        have hpqpos : 0 < p * q := Nat.mul_pos hp.pos hq.pos
+        have hAB : p * q * (p * q) < (p ^ 2 + p + 1) * (q ^ 2 + q + 1) := by
+          calc p * q * (p * q) = p * p * (q * q) := by ring
+            _ < (p ^ 2 + p + 1) * (q * q) :=
+                Nat.mul_lt_mul_of_pos_right hA (Nat.mul_pos hq.pos hq.pos)
+            _ ≤ (p ^ 2 + p + 1) * (q ^ 2 + q + 1) := Nat.mul_le_mul_left _ hB
+        calc 6 * (E * (p * q * V)) = 6 * E * (p * q) * V := by ring
+          _ ≤ p * q * (p * q) * V :=
+              Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hsz)
+          _ < (p ^ 2 + p + 1) * (q ^ 2 + q + 1) * V := Nat.mul_lt_mul_of_pos_right hAB hV
+          _ ≤ (p ^ 2 + p + 1) * (q ^ 2 + q + 1) * sigma 1 V := Nat.mul_le_mul_left _ hVle
+      omega)
+  obtain ⟨m, hm0, hm⟩ := hres
+  refine ⟨m, hm0, ?_⟩
+  have e : E * (p * q * 1) * V = E * (p * q * V) := by ring
+  rw [e] at hm
+  exact hm
+
 end A248008
 
 #print axioms A248008.three_primes_two_mod_three
 #print axioms A248008.two_three_primes_two_mod_three
 #print axioms A248008.merge_one_class
+#print axioms A248008.two_merged_class
