@@ -2,7 +2,7 @@ import Mathlib
 -- Kernel-checked groundwork for oeis-a347756 / oeis-a347755 (not a submission file).
 -- Copies the statement definitions; namespace OMA.L_a347756. Main results: prime_entry,
 -- odd_terms_le, regime, seqv_injective, finite_hits, no_cunningham, evens_appear, all_appear,
--- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier.
+-- ahead_prev_even, window_le, chain_mod3, chain_mod5, even_frontier, prime_doubling, hi_le, even_growth.
 
 namespace OMA.S_oeis_a347756
 noncomputable def next (l : List ℕ) : ℕ :=
@@ -642,6 +642,98 @@ theorem even_frontier (n E : ℕ) (hE : Even E) (hE0 : 0 < E) (hEn : E ∉ terms
       _ ≤ (Finset.Icc 1 (E / 2)).card := Finset.card_le_card (fun x hx => by
           obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx; exact hmap k hk)
       _ = E / 2 := by simp
+  omega
+
+/-- Prime doubling: if `j = seqv k + 1` is prime and `2j` is unused, the next term is `2j`. -/
+lemma prime_doubling (k : ℕ) (hj : (seqv k + 1).Prime) (h2 : 2 * (seqv k + 1) ∉ terms k) :
+    seqv (k + 1) = 2 * (seqv k + 1) := by
+  set j := seqv k + 1 with hjdef
+  rw [seqv_succ]
+  apply le_antisymm
+  · apply next_le_of k (2 * j) (by have := hj.pos; omega) h2 (by show 2 * j ≠ j; have := hj.pos; omega)
+    show Nat.gcd (2 * j) j ≠ 1
+    rw [Nat.gcd_eq_right (dvd_mul_left j 2)]; exact hj.one_lt.ne'
+  · obtain ⟨hpos, _, hne, hg⟩ := next_cand _ (head_pos k)
+    have hdvd : j ∣ next (terms k) := by
+      rcases Nat.coprime_or_dvd_of_prime hj (next (terms k)) with h | h
+      · exact absurd (Nat.Coprime.symm h) hg
+      · exact h
+    obtain ⟨t, ht⟩ := hdvd
+    have ht0 : t ≠ 0 := by intro h; rw [h, mul_zero] at ht; omega
+    have ht1 : t ≠ 1 := by intro h; rw [h, mul_one] at ht; exact hne ht
+    rw [ht]
+    have : 2 ≤ t := by omega
+    calc 2 * j = j * 2 := by ring
+      _ ≤ j * t := Nat.mul_le_mul_left j this
+
+/-- Even terms above a missing even `E` are bounded by `E/2 + 1` plus the number of steps where
+two consecutive even terms are both above `E`. -/
+theorem hi_le (n E : ℕ) (hE : Even E) (hE0 : 0 < E) (hEn : E ∉ terms n) :
+    ((Finset.range (n + 1)).filter (fun k => Even (seqv k) ∧ E < seqv k)).card ≤
+      E / 2 + 1 + ((Finset.range (n + 1)).filter (fun k => 1 ≤ k ∧ Even (seqv k) ∧ E < seqv k ∧
+        Even (seqv (k - 1)) ∧ E < seqv (k - 1))).card := by
+  have hnever : ∀ k ≤ n, seqv k ≠ E := fun k hk h => hEn ((mem_terms_iff n E).mpr ⟨k, hk, h⟩)
+  set Hi := (Finset.range (n + 1)).filter (fun k => Even (seqv k) ∧ E < seqv k)
+  set HH := (Finset.range (n + 1)).filter (fun k => 1 ≤ k ∧ Even (seqv k) ∧ E < seqv k ∧
+        Even (seqv (k - 1)) ∧ E < seqv (k - 1))
+  set A := Hi.filter (fun k => 1 ≤ k ∧ Even (seqv (k - 1)) ∧ seqv (k - 1) < E)
+  set B := Hi.filter (fun k => 1 ≤ k ∧ seqv (k - 1) + 1 = E)
+  have hcover : Hi ⊆ A ∪ B ∪ HH := by
+    intro k hk
+    have hk' := hk
+    simp only [Hi, Finset.mem_filter, Finset.mem_range] at hk'
+    obtain ⟨hkn, hke, hkE⟩ := hk'
+    have hk1 : 1 ≤ k := by
+      by_contra h0
+      have : k = 0 := by omega
+      subst this
+      simp [seqv, terms] at hke
+    obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by omega⟩
+    have hEm : E ∉ terms m := fun h => hEn (terms_mono (by omega) E h)
+    have hprev := ahead_prev_even m E hE hE0 hEm hkE
+    simp only [A, B, HH, Hi, Finset.mem_union, Finset.mem_filter, Finset.mem_range,
+      Nat.add_sub_cancel]
+    rcases hprev with hev | hEq
+    · rcases lt_or_gt_of_ne (hnever m (by omega)) with hlt | hgt
+      · exact Or.inl (Or.inl ⟨⟨by omega, hke, hkE⟩, by omega, hev, hlt⟩)
+      · exact Or.inr ⟨by omega, by omega, hke, hkE, hev, hgt⟩
+    · exact Or.inl (Or.inr ⟨⟨by omega, hke, hkE⟩, by omega, hEq⟩)
+  have hA : A.card ≤ E / 2 := by
+    have hmap : ∀ k ∈ A, seqv (k - 1) / 2 ∈ Finset.Icc 1 (E / 2) := by
+      intro k hk
+      simp only [A, Finset.mem_filter] at hk
+      obtain ⟨_, _, ⟨t, ht⟩, hlt⟩ := hk
+      have := seqv_pos (k - 1)
+      simp only [Finset.mem_Icc]; omega
+    have hinj : Set.InjOn (fun k => seqv (k - 1) / 2) A := by
+      intro a ha b hb h
+      simp only [A, Hi, Finset.coe_filter, Set.mem_setOf_eq, Finset.mem_filter] at ha hb
+      obtain ⟨_, ha1, ⟨t, ht⟩, _⟩ := ha
+      obtain ⟨_, hb1, ⟨u, hu⟩, _⟩ := hb
+      have := seqv_injective (show seqv (a - 1) = seqv (b - 1) by simp only at h; omega)
+      omega
+    calc A.card = (A.image (fun k => seqv (k - 1) / 2)).card := (Finset.card_image_of_injOn hinj).symm
+      _ ≤ (Finset.Icc 1 (E / 2)).card := Finset.card_le_card (fun x hx => by
+          obtain ⟨k, hk, rfl⟩ := Finset.mem_image.mp hx; exact hmap k hk)
+      _ = E / 2 := by simp
+  have hB : B.card ≤ 1 := by
+    apply Finset.card_le_one.mpr
+    intro a ha b hb
+    simp only [B, Hi, Finset.mem_filter] at ha hb
+    have := seqv_injective (show seqv (a - 1) = seqv (b - 1) by omega)
+    omega
+  calc Hi.card ≤ (A ∪ B ∪ HH).card := Finset.card_le_card hcover
+    _ ≤ (A ∪ B).card + HH.card := Finset.card_union_le _ _
+    _ ≤ A.card + B.card + HH.card := by have := Finset.card_union_le A B; omega
+    _ ≤ E / 2 + 1 + HH.card := by omega
+
+/-- Consequence for even composites: while an even `E` is missing at time `n`,
+`n ≤ 2E + 2 + HH`, with `HH` the number of double-ahead even steps. -/
+theorem even_growth (n E : ℕ) (hE : Even E) (hE0 : 0 < E) (hEn : E ∉ terms n) :
+    n ≤ 2 * E + 2 + ((Finset.range (n + 1)).filter (fun k => 1 ≤ k ∧ Even (seqv k) ∧ E < seqv k ∧
+        Even (seqv (k - 1)) ∧ E < seqv (k - 1))).card := by
+  have h1 := even_frontier n E hE hE0 hEn
+  have h2 := hi_le n E hE hE0 hEn
   omega
 
 end OMA.L_a347756
