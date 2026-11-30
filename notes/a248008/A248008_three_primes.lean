@@ -387,7 +387,35 @@ theorem two_three_primes_two_mod_three {p q r : ℕ} (hp : p.Prime) (hq : q.Prim
         · exact Nat.Coprime.mul_right (cr (n7 hr hr3)) (Nat.Coprime.mul_right
             (Nat.Coprime.mul_right (cr hrp) (cr hrq)) (cr (not_dvd_succ_self hr.two_le)))
 
+/-- **One merged prime, any number of prime factors.** `n = E · x · V` with `x` an odd prime,
+`x ∣ σ(V)`, `2 ∣ σ(V)`, `gcd(V, σ(V)) = 1`, `2E ≤ x`, and every prime factor of `V` is
+`≡ 2 (mod 3)`.  Then `n` has a witness: the coprimality of `V` with `σ(x²)` is automatic.
+`E` is arbitrary (coprime to `V`). -/
+theorem merge_one_class {E x V : ℕ} (hx : x.Prime) (hx2 : x ≠ 2) (hE : 0 < E) (hV : 0 < V)
+    (hEx : 2 * E ≤ x) (hxV : ¬ x ∣ V) (hVE : Nat.Coprime V E)
+    (hxs : x ∣ sigma 1 V) (h2s : 2 ∣ sigma 1 V) (hVs : Nat.Coprime V (sigma 1 V))
+    (hcl : ∀ y : ℕ, y.Prime → y ∣ V → y % 3 = 2) :
+    ∃ m : ℕ, 0 < m ∧ m + E * x * V ∣ sigma 1 (m * (E * x * V)) := by
+  have hxE : ¬ x ∣ E := fun h => by
+    have := Nat.le_of_dvd hE h; omega
+  have hVx : Nat.Coprime V (x ^ 2 + x + 1) := by
+    refine Nat.coprime_of_dvd ?_
+    intro y hy hyV hyx
+    exact not_dvd_cyclo_three hy (hcl y hy hyV) hyx
+  refine merge_one hx hx2 hxE hxV hVE hxs h2s hVs hVx ?_
+  have hVle : V ≤ sigma 1 V := self_le_sigma hV
+  have h1 : 2 * (E * x * V) ≤ x * x * V := by
+    calc 2 * (E * x * V) = (2 * E) * (x * V) := by ring
+      _ ≤ x * (x * V) := Nat.mul_le_mul_right _ hEx
+      _ = x * x * V := by ring
+  have h2 : x * x * V < (x ^ 2 + x + 1) * sigma 1 V := by
+    have hxx : x * x < x ^ 2 + x + 1 := by nlinarith [hx.pos]
+    calc x * x * V < (x ^ 2 + x + 1) * V := Nat.mul_lt_mul_of_pos_right hxx hV
+      _ ≤ (x ^ 2 + x + 1) * sigma 1 V := Nat.mul_le_mul_left _ hVle
+  omega
+
 end A248008
 
 #print axioms A248008.three_primes_two_mod_three
 #print axioms A248008.two_three_primes_two_mod_three
+#print axioms A248008.merge_one_class
