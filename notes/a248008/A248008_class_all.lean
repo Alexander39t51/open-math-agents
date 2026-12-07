@@ -17,8 +17,9 @@ options differ by `c D (y' - y) / (y y')`, a switched and a divisor option by
 `vclass_univ_E` is the same certificate for `n = E (∏ R) (∏ W) V` with a free cofactor `E`
 coprime to the rest; it needs the sizes `6 E ∏ R ≤ ∏ W` and `E (∏ R) y ≤ ∏ W`.
 
-`class_all_sat`: extra primes `x` (any residue, `2` and `3` included) with `6 x² ∣ p + 1` for all
-`p ∈ P` may be multiplied in; they are saturated.  `class_two_mul`: `n = 2 ∏ P`, all `p ≡ 23 (mod 24)`.
+`class_all_sat`: extra primes `x ∉ P` (any residue, `2` and `3` included) with `6 x² ∣ q + 1`,
+`q` the largest prime of `P`, may be multiplied in; they are saturated.  `class_two_mul`:
+`n = 2 ∏ P` when the largest prime of `P` is `≡ 23 (mod 24)`.
 -/
 
 open ArithmeticFunction
@@ -1169,27 +1170,18 @@ theorem vclass_total_univ' {V : ℕ} (M S : Finset ℕ) (hV : 0 < V)
     rwa [e] at this
 
 /-- `class_all` with extra saturated primes: `n = (∏ S0) (∏ P)`, where `P` is as in `class_all`
-and every prime `x ∈ S0` has `6 x² ∣ p + 1` for all `p ∈ P`. -/
+and every prime `x ∈ S0` is outside `P` and has `6 x² ∣ q + 1` for the largest prime `q` of `P`
+(which always lies in the kernel). -/
 theorem class_all_sat (P S0 : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h6 : ∀ p ∈ P, p % 6 = 5)
-    (hne : P.Nonempty) (hS0p : ∀ x ∈ S0, x.Prime)
-    (hS0 : ∀ x ∈ S0, ∀ p ∈ P, 6 * x ^ 2 ∣ p + 1) :
+    (hne : P.Nonempty) (hS0p : ∀ x ∈ S0, x.Prime) (hS0P : ∀ x ∈ S0, x ∉ P)
+    (hS0 : ∀ x ∈ S0, 6 * x ^ 2 ∣ P.max' hne + 1) :
     ∃ m : ℕ, 0 < m ∧ m + (∏ x ∈ S0, x) * ∏ p ∈ P, p ∣
       sigma 1 (m * ((∏ x ∈ S0, x) * ∏ p ∈ P, p)) := by
   classical
   rcases S0.eq_empty_or_nonempty with hS0e | hS0ne
   · rw [hS0e, Finset.prod_empty, one_mul]
     exact class_all P hP h6 hne
-  · have hS0P : ∀ x ∈ S0, x ∉ P := by
-      intro x hx hxP
-      have h1 : x ∣ x + 1 :=
-        (Dvd.intro_left _ rfl : x ∣ 6 * x ^ 1 * x).trans (by
-          have := hS0 x hx x hxP
-          rw [pow_two, ← mul_assoc] at this
-          rw [pow_one]
-          exact this)
-      have h2 := Nat.dvd_one.1 ((Nat.dvd_add_right (dvd_refl x)).1 h1)
-      exact (hS0p x hx).one_lt.ne' h2
-    obtain ⟨T, hTP, hind, habs⟩ := kernel_exists P h6
+  · obtain ⟨T, hTP, hind, habs⟩ := kernel_exists P h6
     obtain ⟨A, hA⟩ : ∃ A, A = P \ T := ⟨_, rfl⟩
     have memA : ∀ x, x ∈ A ↔ x ∈ P ∧ x ∉ T := fun x => by rw [hA, Finset.mem_sdiff]
     have hPAT : (∏ x ∈ A, x) * ∏ x ∈ T, x = ∏ x ∈ P, x := by
@@ -1250,6 +1242,19 @@ theorem class_all_sat (P S0 : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h6 : ∀ 
       intro heq
       rw [heq] at hx
       exact ((memA z).1 hx).2 hz
+    have hgT : P.max' hne ∈ T := by
+      by_contra hcon
+      obtain ⟨z, hz, hd⟩ := habs _ (Finset.max'_mem P hne) hcon
+      have hzle : z ≤ P.max' hne := Finset.le_max' P z (hTP hz)
+      have hg6 := h6 _ (Finset.max'_mem P hne)
+      have hz6 := h6 z (hTP hz)
+      have hle := Nat.le_of_dvd (by omega) hd
+      have hcase : z + 1 = P.max' hne ∨ z + 1 = P.max' hne + 1 := by omega
+      rcases hcase with h | h
+      · omega
+      · have hzeq : z = P.max' hne := by omega
+        rw [hzeq] at hz
+        exact hcon hz
     obtain ⟨S, hS⟩ : ∃ S, S = A.filter (fun x => x ^ 2 ∣ sigma 1 V) := ⟨_, rfl⟩
     obtain ⟨M, hM⟩ : ∃ M, M = A.filter (fun x => ¬ x ^ 2 ∣ sigma 1 V) := ⟨_, rfl⟩
     have hSM : (∏ x ∈ S, x) * ∏ x ∈ M, x = ∏ x ∈ A, x := by
@@ -1296,7 +1301,7 @@ theorem class_all_sat (P S0 : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h6 : ∀ 
             exact h2.symm
           exact (Nat.Coprime.pow_right 2 c1).mul_dvd_of_dvd_of_dvd h6σ ((memS x).1 h).2
         · rw [hσ]
-          exact (hS0 x h t0 (hTP ht0)).trans (Finset.dvd_prod_of_mem (fun z => z + 1) ht0))
+          exact (hS0 x h).trans (Finset.dvd_prod_of_mem (fun z => z + 1) hgT))
       (by
         obtain ⟨x0, hx0⟩ := hS0ne
         exact ⟨x0, Finset.mem_union_right _ (Finset.mem_union_right _ hx0)⟩)
@@ -1304,15 +1309,18 @@ theorem class_all_sat (P S0 : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h6 : ∀ 
       rw [hprodS, ← hPAT, ← hSM, ← hVdef]; ring
     rwa [e] at hres
 
-/-- Even numbers in the class: `n = 2 ∏ P` with all primes of `P` `≡ 23 (mod 24)`. -/
-theorem class_two_mul (P : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h24 : ∀ p ∈ P, p % 24 = 23)
-    (hne : P.Nonempty) :
+/-- Even numbers in the class: `n = 2 ∏ P`, primes of `P` all `≡ 5 (mod 6)`, the largest one
+`≡ 23 (mod 24)`. -/
+theorem class_two_mul (P : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h6 : ∀ p ∈ P, p % 6 = 5)
+    (hne : P.Nonempty) (hmax : P.max' hne % 24 = 23) :
     ∃ m : ℕ, 0 < m ∧ m + 2 * ∏ p ∈ P, p ∣ sigma 1 (m * (2 * ∏ p ∈ P, p)) := by
-  have h := class_all_sat P {2} hP (fun p hp => by have := h24 p hp; omega) hne
+  have h := class_all_sat P {2} hP h6 hne
     (fun x hx => by rw [Finset.mem_singleton.1 hx]; exact Nat.prime_two)
-    (fun x hx p hp => by
+    (fun x hx hxP => by
+      rw [Finset.mem_singleton.1 hx] at hxP
+      exact absurd (h6 2 hxP) (by norm_num))
+    (fun x hx => by
       rw [Finset.mem_singleton.1 hx]
-      have := h24 p hp
       exact Nat.dvd_of_mod_eq_zero (by omega))
   rwa [Finset.prod_singleton] at h
 
