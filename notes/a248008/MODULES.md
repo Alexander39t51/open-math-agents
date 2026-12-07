@@ -40,6 +40,8 @@ Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
   A248Old, Master, Merge, ThreeP, ClassMerge, ClassHelp, PQRCore, Switch, SwitchH, ClassSwitch,
   ClassTotal, ClassSat, ClassChain, ClassAll, TwoPQ, ClassTwoMod3.
+- `class_odd_three` (every odd squarefree n > 1 whose prime factors are 3 or = 2 mod 3) and
+  `class_three_full` (n = 3 * prod P): the chain above plus PQR, all in ClassTwoMod3.
 - `two_pow_mul_prime` (every n = 2^a p): A248TwoAP, Boost, MersenneAll, MersenneFull.
 
 `A248Old` and `A248TwoAP` both define `powModAux`, so the two chains cannot be imported into one
