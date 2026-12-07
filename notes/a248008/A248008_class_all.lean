@@ -3107,6 +3107,353 @@ theorem class_three_all (P : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h6 : ∀ p
     · rw [Finset.sdiff_singleton_eq_erase]
       exact h12
 
+open PQR in
+set_option maxHeartbeats 2000000 in
+/-- Version with a free cofactor `E ≤ 6` coprime to everything: `n = E (∏ M) (∏ S) V`, provided
+`∏ (M ∪ S) ≥ 6 E` and every critical prime is `≥ 6 E`. -/
+theorem vclass_total_univ_cof {E V : ℕ} (M S : Finset ℕ) (hV : 0 < V)
+    (hVs : Nat.Coprime V (sigma 1 V))
+    (hcl : ∀ p : ℕ, p.Prime → p ∣ V → p % 3 = 2) (h6 : 6 ∣ sigma 1 V)
+    (h6V : Nat.Coprime 6 V)
+    (hMS : Disjoint M S)
+    (hMp : ∀ x ∈ M, x.Prime) (hM6 : ∀ x ∈ M, x % 6 = 5) (hMV : ∀ x ∈ M, Nat.Coprime x V)
+    (hM1 : ∀ x ∈ M, x ∣ sigma 1 V)
+    (hM2 : ∀ x ∈ M, ¬ x ^ 2 ∣ sigma 1 V)
+    (hSp : ∀ x ∈ S, x.Prime) (hS6 : ∀ x ∈ S, x % 6 = 5) (hSV : ∀ x ∈ S, Nat.Coprime x V)
+    (hSs : ∀ x ∈ S, x ^ 2 ∣ sigma 1 V) (hK12 : 6 * E ≤ ∏ x ∈ M ∪ S, x) (hE0 : 0 < E) (hE6 : E ≤ 6) (hEV : Nat.Coprime V E)
+    (hME : ∀ x ∈ M, Nat.Coprime x E) (hSE : ∀ x ∈ S, Nat.Coprime x E)
+    (hbigM : ∀ x ∈ M, 6 * E ≤ x) :
+    ∃ m : ℕ, 0 < m ∧ m + E * (∏ x ∈ M, x) * (∏ x ∈ S, x) * V ∣
+      sigma 1 (m * (E * (∏ x ∈ M, x) * (∏ x ∈ S, x) * V)) := by
+  classical
+  have hV2 : Nat.Coprime V E := hEV
+  rcases Nat.lt_or_ge M.card 2 with hsmall | hbig
+  · -- at most one critical prime: no switch needed
+    have hW : ∏ x ∈ M ∪ S, x = (∏ x ∈ M, x) * ∏ x ∈ S, x := Finset.prod_union hMS
+    obtain ⟨u, hu⟩ := h6
+    have hWp : ∀ x ∈ M ∪ S, x.Prime := by
+      intro x hx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact hMp x h
+      · exact hSp x h
+    have hW6 : ∀ x ∈ M ∪ S, x % 6 = 5 := by
+      intro x hx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact hM6 x h
+      · exact hS6 x h
+    have hWV : ∀ x ∈ M ∪ S, Nat.Coprime x V := by
+      intro x hx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact hMV x h
+      · exact hSV x h
+    have hc6 : ∀ x ∈ M ∪ S, Nat.Coprime x 6 := fun x hx => by
+      have hx6 := hW6 x hx
+      rw [show (6 : ℕ) = 2 * 3 by norm_num]
+      exact Nat.Coprime.mul_right ((Nat.coprime_primes (hWp x hx) Nat.prime_two).2 (by omega))
+        ((Nat.coprime_primes (hWp x hx) Nat.prime_three).2 (by omega))
+    have hMu : ∀ x ∈ M, x ∣ u := fun x hx =>
+      (hc6 x (Finset.mem_union_left _ hx)).dvd_of_dvd_mul_left (by rw [← hu]; exact hM1 x hx)
+    have hSu : ∀ x ∈ S, x ^ 2 ∣ u := fun x hx =>
+      (Nat.Coprime.pow_left 2 (hc6 x (Finset.mem_union_right _ hx))).dvd_of_dvd_mul_left
+        (by rw [← hu]; exact hSs x hx)
+    have hWu : (∏ x ∈ M ∪ S, x) ∣ u := by
+      refine Finset.prod_primes_dvd u (fun x hx => Nat.prime_iff.1 (hWp x hx)) ?_
+      intro x hx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact hMu x h
+      · exact dvd_trans (dvd_pow_self x (by norm_num)) (hSu x h)
+    have hsat : ∀ x ∈ M ∪ S, x ∉ M → x ^ 2 ∣ u := by
+      intro x hx hnx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact absurd h hnx
+      · exact hSu x h
+    have hres := vclass_univ_E (E := E) (V := V) (u := u) (M ∪ S) M (∅ : Finset ℕ) hV hVs hcl
+      Finset.subset_union_left hWV (fun y hy => absurd hy (Finset.notMem_empty y)) h6V
+      hE0
+      (fun x hx => by
+        rcases Finset.mem_union.1 hx with h | h
+        · exact hME x h
+        · exact hSE x h)
+      hV2 (fun y hy => absurd hy (Finset.notMem_empty y))
+      hWp (fun y hy => absurd hy (Finset.notMem_empty y))
+      hM6 (fun y hy => absurd hy (Finset.notMem_empty y))
+      (fun x hx y hy => absurd hy (Finset.notMem_empty y))
+      (by rw [Finset.prod_empty, one_mul]; exact hu)
+      hWu hsat (fun y hy => absurd hy (Finset.notMem_empty y))
+      (by rw [Finset.card_empty]; omega)
+      (by rw [Finset.prod_empty]; omega)
+      (fun y hy => absurd hy (Finset.notMem_empty y))
+    have e : E * (∏ y ∈ (∅ : Finset ℕ), y) * (∏ x ∈ M ∪ S, x) * V =
+        E * (∏ x ∈ M, x) * (∏ x ∈ S, x) * V := by
+      rw [Finset.prod_empty, hW]; ring
+    rwa [e] at hres
+  · -- two or more critical prime: the universal switch
+    have hMne : M.Nonempty := Finset.card_pos.1 (by omega)
+    obtain ⟨xs, hxs⟩ : ∃ xs, xs = M.max' hMne := ⟨_, rfl⟩
+    have hxsM : xs ∈ M := by rw [hxs]; exact Finset.max'_mem M hMne
+    obtain ⟨X', R, hU, hD, hO, hC⟩ := split_half (M.erase xs).card (M.erase xs) rfl
+    have hX'M : ∀ x ∈ X', x ∈ M.erase xs := fun x hx => by
+      rw [← hU]; exact Finset.mem_union_left _ hx
+    have hRE : ∀ y ∈ R, y ∈ M.erase xs := fun y hy => by
+      rw [← hU]; exact Finset.mem_union_right _ hy
+    have hEM : ∀ x ∈ M.erase xs, x ∈ M ∧ x < xs := by
+      intro x hx
+      have h1 := Finset.mem_of_mem_erase hx
+      have h2 := Finset.ne_of_mem_erase hx
+      have h3 : x ≤ xs := by rw [hxs]; exact Finset.le_max' M x h1
+      exact ⟨h1, by omega⟩
+    have hRM : ∀ y ∈ R, y ∈ M := fun y hy => (hEM y (hRE y hy)).1
+    have hxsX' : xs ∉ X' := fun h => Finset.notMem_erase xs M (hX'M xs h)
+    obtain ⟨X, hXdef⟩ : ∃ X, X = insert xs X' := ⟨_, rfl⟩
+    have memX : ∀ x, x ∈ X ↔ x = xs ∨ x ∈ X' := fun x => by rw [hXdef, Finset.mem_insert]
+    have hXM : ∀ x ∈ X, x ∈ M := by
+      intro x hx
+      rcases (memX x).1 hx with h | h
+      · rw [h]; exact hxsM
+      · exact (hEM x (hX'M x h)).1
+    have hXprod : ∏ x ∈ X, x = xs * ∏ x ∈ X', x := by
+      rw [hXdef]; exact Finset.prod_insert hxsX'
+    have hEprod : ∏ x ∈ M.erase xs, x = (∏ x ∈ X', x) * ∏ y ∈ R, y := by
+      rw [← hU]; exact Finset.prod_union hD
+    have hprod : ∏ x ∈ M, x = (∏ x ∈ X, x) * ∏ y ∈ R, y := by
+      rw [← Finset.mul_prod_erase M (fun z => z) hxsM, hEprod, hXprod]; ring
+    have hOX : ∀ x ∈ X, ∀ y ∈ R, y < x := by
+      intro x hx y hy
+      rcases (memX x).1 hx with h | h
+      · rw [h]; exact (hEM y (hRE y hy)).2
+      · exact hO x h y hy
+    have hXcard : X.card ≤ R.card + 2 := by
+      rw [hXdef, Finset.card_insert_of_notMem hxsX']
+      omega
+    have hXS : Disjoint X S := Finset.disjoint_of_subset_left (fun x hx => hXM x hx) hMS
+    have hRS : ∀ y ∈ R, y ∉ S := fun y hy hyS => Finset.disjoint_left.1 hMS (hRM y hy) hyS
+    have hWX : ∏ x ∈ X ∪ S, x = (∏ x ∈ X, x) * ∏ x ∈ S, x := Finset.prod_union hXS
+    have hRdvd : (∏ y ∈ R, y) ∣ sigma 1 V :=
+      Finset.prod_primes_dvd (sigma 1 V) (fun y hy => Nat.prime_iff.1 (hMp y (hRM y hy)))
+        (fun y hy => hM1 y (hRM y hy))
+    have hc6 : ∀ x : ℕ, x.Prime → x % 6 = 5 → Nat.Coprime x 6 := by
+      intro x hx hx6
+      rw [show (6 : ℕ) = 2 * 3 by norm_num]
+      exact Nat.Coprime.mul_right ((Nat.coprime_primes hx Nat.prime_two).2 (by omega))
+        ((Nat.coprime_primes hx Nat.prime_three).2 (by omega))
+    have hR6c : Nat.Coprime 6 (∏ y ∈ R, y) :=
+      Nat.Coprime.prod_right (fun y hy => (hc6 y (hMp y (hRM y hy)) (hM6 y (hRM y hy))).symm)
+    obtain ⟨u, hu⟩ : 6 * (∏ y ∈ R, y) ∣ sigma 1 V := hR6c.mul_dvd_of_dvd_of_dvd h6 hRdvd
+    have hu' : sigma 1 V = 6 * ((∏ y ∈ R, y) * u) := by rw [hu]; ring
+    have hRu : ∀ y ∈ R, ¬ y ∣ u := by
+      intro y hy hd
+      apply hM2 y (hRM y hy)
+      rw [hu', ← Finset.mul_prod_erase R (fun z => z) hy, pow_two]
+      obtain ⟨v, hv⟩ := hd
+      exact ⟨6 * (∏ z ∈ R.erase y, z) * v, by rw [hv]; ring⟩
+    have hcop : ∀ x : ℕ, x.Prime → x % 6 = 5 → (∀ y ∈ R, x ≠ y) →
+        Nat.Coprime x (6 * ∏ y ∈ R, y) := by
+      intro x hx hx6 hxR
+      exact Nat.Coprime.mul_right (hc6 x hx hx6)
+        (Nat.Coprime.prod_right (fun y hy =>
+          (Nat.coprime_primes hx (hMp y (hRM y hy))).2 (hxR y hy)))
+    have hXu : ∀ x ∈ X, x ∣ u := by
+      intro x hx
+      have hc := hcop x (hMp x (hXM x hx)) (hM6 x (hXM x hx))
+        (fun y hy => by have := hOX x hx y hy; omega)
+      have h1 : x ∣ 6 * (∏ y ∈ R, y) * u := by rw [← hu]; exact hM1 x (hXM x hx)
+      exact hc.dvd_of_dvd_mul_left h1
+    have hSu : ∀ x ∈ S, x ^ 2 ∣ u := by
+      intro x hx
+      have hc := hcop x (hSp x hx) (hS6 x hx)
+        (fun y hy heq => hRS y hy (by rw [← heq]; exact hx))
+      have h1 : x ^ 2 ∣ 6 * (∏ y ∈ R, y) * u := by rw [← hu]; exact hSs x hx
+      exact (Nat.Coprime.pow_left 2 hc).dvd_of_dvd_mul_left h1
+    have hWp : ∀ x ∈ X ∪ S, x.Prime := by
+      intro x hx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact hMp x (hXM x h)
+      · exact hSp x h
+    have hWu : (∏ x ∈ X ∪ S, x) ∣ u := by
+      refine Finset.prod_primes_dvd u (fun x hx => Nat.prime_iff.1 (hWp x hx)) ?_
+      intro x hx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact hXu x h
+      · exact dvd_trans (dvd_pow_self x (by norm_num)) (hSu x h)
+    have hsat : ∀ x ∈ X ∪ S, x ∉ X → x ^ 2 ∣ u := by
+      intro x hx hnx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact absurd h hnx
+      · exact hSu x h
+    have hWV : ∀ x ∈ X ∪ S, Nat.Coprime x V := by
+      intro x hx
+      rcases Finset.mem_union.1 hx with h | h
+      · exact hMV x (hXM x h)
+      · exact hSV x h
+    have hXle : ∏ x ∈ X, x ≤ ∏ x ∈ X ∪ S, x := by
+      rw [hWX]
+      exact Nat.le_mul_of_pos_right _ (Finset.prod_pos (fun x hx => (hSp x hx).pos))
+    have hbounds := prod_lower_le (X := X') (R := R) hO
+      (fun x hx => (hMp x (hEM x (hX'M x hx)).1).two_le) (fun y hy => (hMp y (hRM y hy)).pos)
+    have hRX' : ∏ y ∈ R, y ≤ ∏ x ∈ X', x := hbounds.1 (by omega)
+    have hEne : (M.erase xs).Nonempty :=
+      Finset.card_pos.1 (by rw [Finset.card_erase_of_mem hxsM]; omega)
+    have hxs11 : 11 ≤ xs := by
+      obtain ⟨w, hw⟩ := hEne
+      have h1 := hEM w hw
+      have h2 := hM6 w h1.1
+      have h3 := hM6 xs hxsM
+      omega
+    have hX12 : 6 * E * ∏ y ∈ R, y ≤ ∏ x ∈ X, x := by
+      rw [hXprod]
+      calc 6 * E * ∏ y ∈ R, y ≤ xs * ∏ y ∈ R, y := Nat.mul_le_mul_right _ (hbigM xs hxsM)
+        _ ≤ xs * ∏ x ∈ X', x := Nat.mul_le_mul_left _ hRX'
+    have hsize : 6 * (E * ∏ y ∈ R, y) ≤ ∏ x ∈ X ∪ S, x := by
+      refine le_trans ?_ hXle
+      rw [← mul_assoc]
+      exact hX12
+    have hsizeR : ∀ y ∈ R, E * (∏ y ∈ R, y) * y ≤ 6 * ∏ x ∈ X ∪ S, x := by
+      intro y hy
+      have hylt := (hEM y (hRE y hy)).2
+      have h1 : (∏ y ∈ R, y) * y ≤ ∏ x ∈ X, x := by
+        rw [hXprod, mul_comm xs]
+        exact Nat.mul_le_mul hRX' (by omega)
+      calc E * (∏ y ∈ R, y) * y = E * ((∏ y ∈ R, y) * y) := by ring
+        _ ≤ E * ∏ x ∈ X ∪ S, x := Nat.mul_le_mul_left _ (le_trans h1 hXle)
+        _ ≤ 6 * ∏ x ∈ X ∪ S, x := Nat.mul_le_mul_right _ hE6
+    have e : E * (∏ y ∈ R, y) * (∏ x ∈ X ∪ S, x) * V =
+        E * (∏ x ∈ M, x) * (∏ x ∈ S, x) * V := by
+      rw [hWX, hprod]; ring
+    have := vclass_univ_E (E := E) (V := V) (u := u) (X ∪ S) X R hV hVs hcl
+      Finset.subset_union_left hWV (fun y hy => hMV y (hRM y hy)) h6V hE0
+      (fun x hx => by
+        rcases Finset.mem_union.1 hx with h | h
+        · exact hME x (hXM x h)
+        · exact hSE x h)
+      hV2
+      (fun y hy => hME y (hRM y hy))
+      hWp (fun y hy => hMp y (hRM y hy))
+      (fun x hx => hM6 x (hXM x hx)) (fun y hy => hM6 y (hRM y hy)) hOX hu'
+      hWu hsat hRu hXcard hsize hsizeR
+    rwa [e] at this
+
+/-- A free cofactor `E ≤ 6` coprime to the primes of `P`: any kernel `T` with `P \ T` nonempty,
+provided every prime outside the kernel is `≥ 6 E`. -/
+theorem class_cof_core (E : ℕ) (P T : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h6 : ∀ p ∈ P, p % 6 = 5)
+    (hne : P.Nonempty) (hTP : T ⊆ P) (hind : ∀ z ∈ T, ∀ w ∈ T, ¬ z ∣ w + 1)
+    (habs : ∀ x ∈ P, x ∉ T → ∃ z ∈ T, x ∣ z + 1) (hE0 : 0 < E) (hE6 : E ≤ 6)
+    (hEP : ∀ p ∈ P, Nat.Coprime p E) (hbig : ∀ x ∈ P, x ∉ T → 6 * E ≤ x)
+    (hAne : (P \ T).Nonempty) :
+    ∃ m : ℕ, 0 < m ∧ m + E * ∏ p ∈ P, p ∣ sigma 1 (m * (E * ∏ p ∈ P, p)) := by
+  classical
+  obtain ⟨A, hA⟩ : ∃ A, A = P \ T := ⟨_, rfl⟩
+  have memA : ∀ x, x ∈ A ↔ x ∈ P ∧ x ∉ T := fun x => by rw [hA, Finset.mem_sdiff]
+  have hPAT : (∏ x ∈ A, x) * ∏ x ∈ T, x = ∏ x ∈ P, x := by
+    rw [hA]; exact Finset.prod_sdiff hTP
+  have hTp : ∀ z ∈ T, z.Prime := fun z hz => hP z (hTP hz)
+  have hAp : ∀ x ∈ A, x.Prime := fun x hx => hP x ((memA x).1 hx).1
+  obtain ⟨V, hVdef⟩ : ∃ V, V = ∏ z ∈ T, z := ⟨_, rfl⟩
+  have hσ : sigma 1 V = ∏ z ∈ T, (z + 1) := by rw [hVdef]; exact sigma_prod_primes T hTp
+  have hV : 0 < V := by rw [hVdef]; exact Finset.prod_pos (fun z hz => (hTp z hz).pos)
+  have hVs : Nat.Coprime V (sigma 1 V) := by
+    rw [hσ, hVdef]
+    refine Nat.Coprime.prod_left (fun z hz => Nat.Coprime.prod_right (fun w hw => ?_))
+    exact ((hTp z hz).coprime_iff_not_dvd).2 (hind z hz w hw)
+  have hcl : ∀ p : ℕ, p.Prime → p ∣ V → p % 3 = 2 := by
+    intro p hp hpV
+    rw [hVdef] at hpV
+    obtain ⟨b, hb, hpb⟩ := (Prime.dvd_finset_prod_iff (Nat.prime_iff.1 hp) _).1 hpV
+    have : p = b := (Nat.prime_dvd_prime_iff_eq hp (hTp b hb)).1 hpb
+    have := h6 b (hTP hb)
+    omega
+  have hTne : T.Nonempty := by
+    obtain ⟨p0, hp0⟩ := hne
+    by_cases h : p0 ∈ T
+    · exact ⟨p0, h⟩
+    · obtain ⟨z, hz, _⟩ := habs p0 hp0 h
+      exact ⟨z, hz⟩
+  obtain ⟨t0, ht0⟩ := hTne
+  have h6σ : 6 ∣ sigma 1 V := by
+    rw [hσ]
+    have := h6 t0 (hTP ht0)
+    exact (Nat.dvd_of_mod_eq_zero (by omega)).trans
+      (Finset.dvd_prod_of_mem (fun z => z + 1) ht0)
+  have h6V : Nat.Coprime 6 V := by
+    rw [hVdef]
+    refine Nat.Coprime.prod_right (fun z hz => ?_)
+    have := h6 z (hTP hz)
+    have h2 : Nat.Coprime z 6 := by
+      rw [show (6 : ℕ) = 2 * 3 by norm_num]
+      exact Nat.Coprime.mul_right ((Nat.coprime_primes (hTp z hz) Nat.prime_two).2 (by omega))
+        ((Nat.coprime_primes (hTp z hz) Nat.prime_three).2 (by omega))
+    exact h2.symm
+  have hV1 : 1 < V := by
+    have h1 : t0 ∣ V := by rw [hVdef]; exact Finset.dvd_prod_of_mem (fun z => z) ht0
+    have h2' := Nat.le_of_dvd hV h1
+    have := (hTp t0 ht0).two_le
+    omega
+  have hAσ : ∀ x ∈ A, x ∣ sigma 1 V := by
+    intro x hx
+    obtain ⟨hxP, hxT⟩ := (memA x).1 hx
+    obtain ⟨z, hz, hd⟩ := habs x hxP hxT
+    rw [hσ]
+    exact hd.trans (Finset.dvd_prod_of_mem (fun z => z + 1) hz)
+  have hAV : ∀ x ∈ A, Nat.Coprime x V := by
+    intro x hx
+    rw [hVdef]
+    refine Nat.Coprime.prod_right (fun z hz => ?_)
+    refine (Nat.coprime_primes (hAp x hx) (hTp z hz)).2 ?_
+    intro heq
+    rw [heq] at hx
+    exact ((memA z).1 hx).2 hz
+  obtain ⟨S, hS⟩ : ∃ S, S = A.filter (fun x => x ^ 2 ∣ sigma 1 V) := ⟨_, rfl⟩
+  obtain ⟨M, hM⟩ : ∃ M, M = A.filter (fun x => ¬ x ^ 2 ∣ sigma 1 V) := ⟨_, rfl⟩
+  have hSM : (∏ x ∈ S, x) * ∏ x ∈ M, x = ∏ x ∈ A, x := by
+    rw [hS, hM]; exact Finset.prod_filter_mul_prod_filter_not A _ _
+  have memS : ∀ x, x ∈ S ↔ x ∈ A ∧ x ^ 2 ∣ sigma 1 V := fun x => by
+    rw [hS, Finset.mem_filter]
+  have memM : ∀ x, x ∈ M ↔ x ∈ A ∧ ¬ x ^ 2 ∣ sigma 1 V := fun x => by
+    rw [hM, Finset.mem_filter]
+  have hMA : ∀ x ∈ M, x ∈ A := fun x hx => ((memM x).1 hx).1
+  have hSA : ∀ x ∈ S, x ∈ A := fun x hx => ((memS x).1 hx).1
+  have hA6 : ∀ x ∈ A, x % 6 = 5 := fun x hx => h6 x ((memA x).1 hx).1
+  have hdisj : Disjoint M S := Finset.disjoint_left.2
+    (fun x hxM hxS => ((memM x).1 hxM).2 ((memS x).1 hxS).2)
+  have hK12 : 6 * E ≤ ∏ x ∈ M ∪ S, x := by
+    rw [Finset.prod_union hdisj, mul_comm (∏ x ∈ M, x), hSM]
+    obtain ⟨x0, hx0⟩ := hAne
+    rw [← hA] at hx0
+    have hd : x0 ∣ ∏ x ∈ A, x := Finset.dvd_prod_of_mem (fun z => z) hx0
+    have hle := Nat.le_of_dvd (Finset.prod_pos (fun x hx => (hAp x hx).pos)) hd
+    have hb := hbig x0 ((memA x0).1 hx0).1 ((memA x0).1 hx0).2
+    omega
+  have hEV : Nat.Coprime V E := by
+    rw [hVdef]
+    exact Nat.Coprime.prod_left (fun z hz => hEP z (hTP hz))
+  have hres := vclass_total_univ_cof (E := E) (V := V) M S hV hVs hcl h6σ h6V hdisj
+    (fun x hx => hAp x (hMA x hx)) (fun x hx => hA6 x (hMA x hx))
+    (fun x hx => hAV x (hMA x hx))
+    (fun x hx => hAσ x (hMA x hx)) (fun x hx => ((memM x).1 hx).2)
+    (fun x hx => hAp x (hSA x hx)) (fun x hx => hA6 x (hSA x hx))
+    (fun x hx => hAV x (hSA x hx)) (fun x hx => ((memS x).1 hx).2) hK12 hE0 hE6 hEV
+    (fun x hx => hEP x ((memA x).1 (hMA x hx)).1) (fun x hx => hEP x ((memA x).1 (hSA x hx)).1)
+    (fun x hx => hbig x ((memA x).1 (hMA x hx)).1 ((memA x).1 (hMA x hx)).2)
+  have e : E * (∏ x ∈ M, x) * (∏ x ∈ S, x) * V = E * ∏ x ∈ P, x := by
+    rw [← hPAT, ← hSM, ← hVdef]; ring
+  rwa [e] at hres
+
+/-- **A free cofactor.**  `n = E ∏ P` with `1 ≤ E ≤ 6` coprime to the primes of `P` (so `E = 4` and
+`E = 6` are allowed), the primes of `P` all `≡ 5 (mod 6)` and `≥ 6 E`, and `P` not independent for
+the collision relation (some `x ∣ y + 1` inside `P`).  Then `n` has a witness. -/
+theorem class_cofactor (E : ℕ) (P : Finset ℕ) (hP : ∀ p ∈ P, p.Prime) (h6 : ∀ p ∈ P, p % 6 = 5)
+    (hE0 : 0 < E) (hE6 : E ≤ 6) (hEP : ∀ p ∈ P, Nat.Coprime p E) (hbig : ∀ x ∈ P, 6 * E ≤ x)
+    (hdep : ∃ x ∈ P, ∃ y ∈ P, x ∣ y + 1) :
+    ∃ m : ℕ, 0 < m ∧ m + E * ∏ p ∈ P, p ∣ sigma 1 (m * (E * ∏ p ∈ P, p)) := by
+  classical
+  obtain ⟨T, hTP, hind, habs⟩ := kernel_exists P h6
+  obtain ⟨x, hx, y, hy, hxy⟩ := hdep
+  refine class_cof_core E P T hP h6 ⟨x, hx⟩ hTP hind habs hE0 hE6 hEP (fun z hz _ => hbig z hz) ?_
+  by_cases hxT : x ∈ T
+  · by_cases hyT : y ∈ T
+    · exact absurd hxy (hind x hxT y hyT)
+    · exact ⟨y, Finset.mem_sdiff.2 ⟨hy, hyT⟩⟩
+  · exact ⟨x, Finset.mem_sdiff.2 ⟨hx, hxT⟩⟩
+
 end A248008
 
 #print axioms A248008.switch_merge_c
@@ -3130,3 +3477,6 @@ end A248008
 #print axioms A248008.vclass_total_univ_three
 #print axioms A248008.class_three_core
 #print axioms A248008.class_three_all
+#print axioms A248008.vclass_total_univ_cof
+#print axioms A248008.class_cof_core
+#print axioms A248008.class_cofactor
