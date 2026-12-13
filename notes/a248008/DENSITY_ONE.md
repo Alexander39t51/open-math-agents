@@ -374,9 +374,18 @@ terms with 2^a > sqrt x contribute O(x (t / 2)^(log_2 x / 2)), and the sum over 
 because t < 2. The total is O_t(x (log x)^(-(2t - 2) / (2t - 1))); let t tend to 2. QED.
 
 Remarks.
-1. With the exceptional set bound of Montgomery and Vaughan one expects O(x^(1 - delta)) in (i);
-   this needs their lower bound for the number of representations outside the exceptional set,
-   which I did not check.
+1. With the exceptional set bound of Montgomery and Vaughan (Acta Arith. 27, 1975) one expects
+   O(x^(1 - delta)) in (i). Their method gives more than R(N) > 0 outside the exceptional set:
+   the set consists of the N for which the minor arcs exceed half of the major arc lower bound,
+   and that lower bound is >> N (1 - beta) log N S(N) with beta the possible exceptional zero of
+   a modulus <= N^delta (see the survey of Bhowmik and Grimmelt, arXiv:2607.27282, Section 5.3),
+   which is >> N^(1 - delta) by the classical bound for 1 - beta. So outside the set
+   R(N) >> N^(1 - delta), far more than the O(sqrt N log^2 N) from prime powers and the
+   (2 omega(N + 1) + 1) log^2 N from excluded pairs. I read this off the survey's outline and did
+   not check the original paper line by line.
+   (Proof of III.b re-read line by line on 13 Dec, 13:30 UTC: no error found. Numerically the
+   count of even n with v_2(sigma(n')) < v_2(n) is 71,221 / 1,202,703 / 5,573,398 at
+   10^6 / 2 * 10^7 / 10^8, that is 0.41 / 0.39 / 0.39 times x / (log x)^(2/3).)
 2. The even n not reached are exactly those with v_2(sigma(n')) < v_2(n) (up to the rare use of
    K with odd prime factors), for example n = 2^a, n = 4 p with p = 1 (mod 4), n = 2 * square.
    Their number up to x is about x / (log x)^(2/3) (the proof above gives the upper bound);
