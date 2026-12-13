@@ -42,6 +42,8 @@ formal-conjectures (for Mathlib):
 | ClassFree2 | A248008_class_free_odd.lean |
 | ClassPP | A248008_class_prime_powers.lean |
 | ClassUnder | A248008_under_merge.lean |
+| ClassCrit | A248008_critical_pair.lean |
+| ClassMulti | A248008_pigeonhole_master.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -91,3 +93,27 @@ module.
   18, 42, 70, 117, 124, 180, 196, 297, 372, 450, 720, ...). The structural gap is the critical
   prime power l^a || n, l^a || D' (valuation depends on n); the n left by every certificate
   have least witnesses with a NEW prime in m (n = 14: m = 10; n = 42: m = 22).
+- `critical_odd_g`, `critical_two_g`, `critical_pair_odd(_gg)`, `critical_pair_two(_gg)` (ClassCrit,
+  imports ClassUnder): the critical prime power l^a || n, l^a || D' = l^a u. Target exponent of l
+  in m: a (l odd) or a + 1 (l = 2), sigma(l^(a+c)) = g T', D = T' D'. One option works iff
+  l does not divide u + g (l - 1) E K V (l odd), resp. u + g E K V = 2 mod 4 (l = 2). Two options
+  decide it: u1 g2 != u2 g1 mod l, resp. u1 + g1 + u2 + g2 = 2 mod 4. For l = 2 the pair g = 1,
+  g = 3 on the same D' always qualifies (3 | 2^(2a+2) - 1). Corollary on paper: n = 2^a R, R odd,
+  gcd(R, sigma(R)) = 1, 2^a || sigma(R), gcd(R, 2^(2a+2) - 1) = 1 has a witness.
+- `exact_merge_x`, `exact_merge_fam`, `unified_fam`, `two_crit_fam` (ClassMulti, imports
+  ClassCrit): the pigeonhole master theorems. One decomposition n = E l^a (k t) V, a finite
+  family O of options (c i, D' i, g i, T' i), m + n = T' i D' i. Every prime of K = k t is low
+  (p | t, k p does not divide D), saturated (k p | D) or in a set X of critical numbers; if
+  |X| < |O| and the values T' i D' i are pairwise incongruent mod k x for every x in X, some
+  option is a witness. Critical primes may divide n to any power. `unified_fam`: no exact prime.
+  `two_crit_fam`: l = 2 critical together with critical odd primes: the options split into the
+  classes u i g i = 1, 3 mod 4, exactly one class has 2^(a+1) || m, so both classes need more
+  than |X| options.
+- `class_coverage_general.py N [GMAX] [VERIFY_UP_TO]`: structural coverage of the switching
+  theorems (ClassPP, ClassFree2) plus the master theorems over ALL n <= N. N = 300000, GMAX 64:
+  99.2 % (2400 n left; 297599 covered: switching 212317, no critical prime 50573, pigeonhole
+  27021, critical power of two 7688). All 8977 master-theorem cases below 30000 were re-verified
+  as true witnesses. Left: 10, 12, 14, 18, 42, 70, 117, 124, 147, 234, 238, 266, 297, ... (many
+  are 2pq or 124q, proved elsewhere; then 18p with p = 1 mod 12, 50p, ...).
+- `class_witness_check.py N`: every n counted for the switching theorems has a real witness of
+  the predicted shape (105385 cases up to 150000).
