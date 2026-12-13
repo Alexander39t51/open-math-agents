@@ -51,6 +51,7 @@ formal-conjectures (for Mathlib):
 | PP24 | A248008_two_four_mul_prime_pow.lean |
 | DensityStep | A248008_density_step.lean |
 | Aliquot | A248008_goldbach_witness.lean |
+| GoldbachCond | A248008_goldbach_conditional.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -190,4 +191,8 @@ module.
   for every odd n and every n = 2^a n' with 2^a | sigma(n'); unconditionally the exceptions up to
   x are O(x / (log x)^(2/3 - eps)), among odd n O(x / (log x)^A). `goldbach_witness.py N`: 93.47 %
   of n <= 10^6, every odd n except 1, 3, 5, 7, 9, 15, 21.
+- `HypG` (every even N >= 22 is p + q with primes p != q not dividing N + 1), `odd_of_hypG`
+  (HypG implies a witness for every odd n), `two_pow_mul_odd_of_hypG` (HypG implies a witness for
+  every n = 2^a n' with n' odd and 2^a | sigma(n')): GoldbachCond, imports Aliquot, small cases by
+  `decide +kernel`. `hypG.c L`: HypG holds for every N < 10^9 (cc -O2, 8 s, 62 MB).
 

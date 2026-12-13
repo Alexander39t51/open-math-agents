@@ -317,11 +317,16 @@ N + 1.
 
 (The Hardy-Littlewood conjecture gives about N / log^2 N representations, and at most
 omega(N + 1) + 1 unordered ones are excluded, so G is a very weak form of the quantitative
-Goldbach conjecture. `goldbach_witness.py` confirms G for every N < 10^6: the only odd n <= 10^6
-with no such representation of n - 1 are n = 1, 3, 5, 7, 9, 15, 21.)
+Goldbach conjecture. `hypG.c` (8 seconds) confirms G for every N < 10^9: the only odd n <= 10^9
+with no such representation of n - 1 are n = 1, 3, 5, 7, 9, 15, 21, and the least prime p needed
+is at most 1789. So every odd n <= 10^9 has a witness, and every n = 2^a n' with n' <= 10^9 odd
+and 2^a | sigma(n').)
 
 Theorem III.a. Assume G. Then A248008 holds for every odd n, and for every even n = 2^a n'
 (n' odd) with 2^a | sigma(n').
+
+(Kernel-checked: `HypG`, `odd_of_hypG`, `two_pow_mul_odd_of_hypG` in module `GoldbachCond`, file
+`A248008_goldbach_conditional.lean`, including the small cases by explicit witnesses.)
 
 Proof. Odd n >= 23: apply G to N = n - 1 and `goldbach_witness_odd`. Even n with n' >= 23: apply G
 to N = n' - 1; the primes p, q are odd and do not divide n', so they do not divide n; apply
