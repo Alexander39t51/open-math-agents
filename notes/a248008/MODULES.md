@@ -35,6 +35,9 @@ formal-conjectures (for Mathlib):
 | ClassGen | A248008_class_general_V.lean |
 | TwoR | A248008_two_R.lean |
 | Ex | A248008_merge_example.lean |
+| PPEven | A248008_prime_power_even.lean |
+| PPOdd | A248008_prime_power_odd.lean |
+| PPAll | A248008_prime_power_all.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -43,6 +46,9 @@ Chains:
 - `class_odd_three` (every odd squarefree n > 1 whose prime factors are 3 or = 2 mod 3) and
   `class_three_full` (n = 3 * prod P): the chain above plus PQR, all in ClassTwoMod3.
 - `two_pow_mul_prime` (every n = 2^a p): A248TwoAP, Boost, MersenneAll, MersenneFull.
+- `PP.two_pow_mul_prime_even_pow_all` (every n = 2^a p^(2j)) and `PP.two_pow_mul_prime_pow_all`
+  (every n = 2^a p^k unless k is odd, p | 2^(2a+1) - 1 and 2^(a+1) | sigma(p^k)):
+  A248TwoAP, Boost, Master, TwoR, PPEven, PPOdd, PPAll (13 Dec 2026).
 
 `A248Old` and `A248TwoAP` both define `powModAux`, so the two chains cannot be imported into one
 module.
