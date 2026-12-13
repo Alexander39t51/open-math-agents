@@ -76,7 +76,11 @@ module.
   l^b || D' with b < a; then m = sigma(l^(a+b)) D' - n is a witness when K p | D for the primes
   of K, gcd(D, V) = 1 and n < D (D = sigma(l^(a+b)) D'). This is `exact_merge` with the valuation
   forced to be b.
-- `class_coverage_all_n.py N` counts what `class_free_V_pp`, `class_free_V_odd` and `under_merge`
-  cover over ALL n <= N (best split of n): 85.7 % of n <= 300000 (prime powers 100 %, squarefree
-  88.5 %, other non-squarefree 78.8 %). What is left is mostly n = (small number) * (large
-  prime), and the case of a prime power l^a || n with l^a || D' (valuation depends on n).
+- `class_coverage_all_n.py N [GMAX]` counts what `class_free_V_pp`, `class_free_V_odd` and
+  `under_merge` cover over ALL n <= N (best split of n; D' = sigma(K^2) sigma(V) / g, g <= GMAX).
+  N = 300000: 85.7 % with GMAX = 1, 91.6 % with GMAX = 64 (prime powers 100 %, squarefree
+  89.8 %, other non-squarefree 92.2 %); 1274 of the `under_merge` witnesses were re-verified
+  directly. With the valuation of `exact_merge` computed from n (b = a allowed) the certificates
+  reach 99.3 %; the first n left are 14, 18, 42, 45, 70, 72, 117, 124, 162, 180 and the typical
+  ones are 45 p, 18 p, 50 p. The structural gap is the critical prime power l^a || n, l^a || D'
+  (valuation depends on n) and Mersenne-type collisions gcd(sigma(l^(a+c)), V) > 1.

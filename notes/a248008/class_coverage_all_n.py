@@ -1,12 +1,16 @@
 """Coverage of the A248008 theorems of 13 Dec 2026 over all n in [2, N].
 
 covered: class_free_V_pp (ClassPP) or class_free_V_odd (ClassFree2), best split n = E * Q * J * V
-exact:   under_merge (ClassUnder), n = E * l^a * K * V with l^b || sigma(K^2) sigma(V), b < a
-Usage: python3 class_coverage_all_n.py 300000
+exact:   under_merge (ClassUnder), n = E * l^a * K * V, D' = sigma(K^2) sigma(V) / g for a
+         divisor g <= GMAX, l^b || D' with b < a
+Usage: python3 class_coverage_all_n.py N [GMAX]     (GMAX = 1: only D' = sigma(K^2) sigma(V))
+Results, N = 300000: GMAX = 1: 85.7 %; GMAX = 64: 91.6 % (squarefree 89.8 %, other 92.2 %).
+With the valuation c of exact_merge computed from n instead of forced (b = a allowed) and
+GMAX = 64 the certificates cover 99.3 %; first n left: 14, 18, 42, 45, 70, 72, 117, 124, 162.
 """
 import sys, math, itertools
 from collections import Counter
-N=int(sys.argv[1]); PP=2
+N=int(sys.argv[1]); PP=2; GMAX=int(sys.argv[2]) if len(sys.argv)>2 else 1
 spf=list(range(N+1))
 for i in range(2,int(N**0.5)+1):
     if spf[i]==i:
@@ -60,16 +64,19 @@ def exact_ok(n,f):
             K=1
             for p,e in Kf: K*=p**e
             sV=sigma_f(Vf); sK=sigma_f([(p,2*e) for p,e in Kf])
-            Dp=sK*sV
-            if Dp%K: continue
-            t=Dp; c=0
-            while t%l==0: t//=l; c+=1
-            if c>=a: continue
-            D=sig(l,a+c)*Dp
-            if n>=D: continue
-            if math.gcd(D,V)!=1: continue
-            if any(D%(K*p) for p,e in Kf): continue
-            return True
+            full=sK*sV
+            for g in range(1,GMAX+1):
+                if full%g: continue
+                Dp=full//g
+                if Dp%K: continue
+                t=Dp; c=0
+                while t%l==0: t//=l; c+=1
+                if c>=a: continue
+                D=sig(l,a+c)*Dp
+                if n>=D: continue
+                if math.gcd(D,V)!=1: continue
+                if any(D%(K*p) for p,e in Kf): continue
+                return True
     return False
 st=Counter(); ex=[]
 for n in range(2,N+1):
