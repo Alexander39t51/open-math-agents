@@ -38,6 +38,8 @@ formal-conjectures (for Mathlib):
 | PPEven | A248008_prime_power_even.lean |
 | PPOdd | A248008_prime_power_odd.lean |
 | PPAll | A248008_prime_power_all.lean |
+| ClassFree | A248008_class_free.lean |
+| ClassFree2 | A248008_class_free_odd.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -49,6 +51,12 @@ Chains:
 - `PP.two_pow_mul_prime_even_pow_all` (every n = 2^a p^(2j)) and `PP.two_pow_mul_prime_pow_all`
   (every n = 2^a p^k unless k is odd, p | 2^(2a+1) - 1 and 2^(a+1) | sigma(p^k)):
   A248TwoAP, Boost, Master, TwoR, PPEven, PPOdd, PPAll (13 Dec 2026).
+- `class_free_kernel`, `class_free`, `class_free_nat` (squarefree n with no condition mod 3: kernel
+  T of the collision graph, 4 | sigma(prod T), 2 and 3 saturated, no prime of n dividing x^2+x+1
+  for a non-kernel prime x) and `class_free_kernel_odd` (same with L = 2: odd number of critical
+  primes, 3 may be critical): the `class_two_mod_three` chain up to ClassAll, then ClassFree,
+  ClassFree2 (13 Dec 2026). `class_free_coverage.py` counts what the two theorems cover: 86.6 % of
+  the squarefree n <= 3e6 with at least two prime factors, 99.2 % of those coprime to 6.
 
 `A248Old` and `A248TwoAP` both define `powModAux`, so the two chains cannot be imported into one
 module.
