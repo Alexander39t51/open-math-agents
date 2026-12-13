@@ -6,7 +6,7 @@ below uses only classical analytic number theory and is NOT formalised.
 
 Part I below gives W(x) = O(x log_4 x / log_3 x). Part II (at the end) sharpens this to
 W(x) = O(x (log_3 x)^2 / log_2 x) using the Lean theorem `pigeon_two_pow_merge`.
-Part III (very end, 13 Dec 2026, 09:45 UTC) is a different and much stronger route: a reduction to
+Part III (very end, 13 Dec 2026, 09:30 UTC) is a different and much stronger route: a reduction to
 Goldbach's problem. It gives W(x) = O(x / (log x)^(2/3 - eps)), for odd n even
 O(x / (log x)^A) for every A, and it shows that for odd n the conjecture follows from a
 Goldbach-type hypothesis.
@@ -325,7 +325,7 @@ Theorem III.a. Assume G. Then A248008 holds for every odd n, and for every even 
 
 Proof. Odd n >= 23: apply G to N = n - 1 and `goldbach_witness_odd`. Even n with n' >= 23: apply G
 to N = n' - 1; the primes p, q are odd and do not divide n', so they do not divide n; apply
-`goldbach_witness_two_pow`. The remaining n have n' in {1, 3, 5, 7, 9, 15, 21} and
+`goldbach_witness_two_pow`. The remaining n are odd n <= 21, or have n' <= 21 and
 2^a | sigma(n') <= 32, so n <= 32 * 21 < 10^6, where witnesses are known. QED.
 
 ## III.3 Unconditional result
