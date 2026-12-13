@@ -234,4 +234,13 @@ module.
   interlocks), a = v_2(sigma(R)) + 1..3 (about 7,750 numbers, n up to about 10^25): all covered
   by switch / plain / pigeon certificates. With one critical prime x the pigeonhole needs only two
   divisors d, d' of D0 with d != d' mod x, which the saturation gain x always pays for.
+- README.md: one-page state of the problem (Goldbach side b >= a, structural side b < a, results,
+  what a proof would need).
+- `pq_scheme.py PMAX e1,e2,...`: n = 2^a p q in class (d), restricted scheme (p, q unmerged or
+  merged once, 2 under-merged, plain or pigeonhole with divisors d <= 40): covers all 133,590
+  cases with p < q < 2500, a - b in {1, 2}, and all with p < q < 150, a - b up to 30.
+  `pq_mers.py` (NMAX in the environment): the adversarial pairs x | 2^N - 1, y | 2^(N-1) - 1,
+  N = a + b + 1 <= 130 (1,922 pairs): the restricted scheme fails for (N, x, y) =
+  (48, 673, 13264529) and (100, 1801, 73), which need the boosted theorems; the full machinery
+  covers all. So even n = 2^a p q has no short uniform certificate.
 
