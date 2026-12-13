@@ -1,16 +1,18 @@
 """Coverage of the A248008 theorems of 13 Dec 2026 over all n in [2, N].
 
 covered: class_free_V_pp (ClassPP) or class_free_V_odd (ClassFree2), best split n = E * Q * J * V
-exact:   under_merge (ClassUnder), n = E * l^a * K * V, D' = sigma(K^2) sigma(V) / g for a
-         divisor g <= GMAX, l^b || D' with b < a
-Usage: python3 class_coverage_all_n.py N [GMAX]     (GMAX = 1: only D' = sigma(K^2) sigma(V))
-Results, N = 300000: GMAX = 1: 85.7 %; GMAX = 64: 91.6 % (squarefree 89.8 %, other 92.2 %).
-With the valuation c of exact_merge computed from n instead of forced (b = a allowed) and
-GMAX = 64 the certificates cover 99.3 %; first n left: 14, 18, 42, 45, 70, 72, 117, 124, 162.
+exact:   under_merge_g (ClassUnder), n = E * l^a * K * V, D' = sigma(K^2) sigma(V) / d for a
+         divisor d <= GMAX, l^b || D' with b < a, D = T' D' where T' is sigma(l^(a+b)) with the
+         primes of V removed (GREM = 1) or sigma(l^(a+b)) itself (GREM = 0, under_merge)
+Usage: python3 class_coverage_all_n.py N [GMAX] [GREM]
+Results, N = 300000:  GMAX 1, GREM 0: 85.7 %;  GMAX 64, GREM 0: 91.6 %;  GMAX 64, GREM 1: 92.1 %
+(prime powers 100 %, squarefree 89.8 %, other non-squarefree 93.3 %).
+With the valuation c of exact_merge_g computed from n (b = a allowed), GMAX 64, GREM 1, the
+certificates cover 99.7 % (846 n left: 14, 18, 42, 70, 117, 124, 180, 196, 297, 372, 450, 720).
 """
 import sys, math, itertools
 from collections import Counter
-N=int(sys.argv[1]); PP=2; GMAX=int(sys.argv[2]) if len(sys.argv)>2 else 1
+N=int(sys.argv[1]); PP=2; GMAX=int(sys.argv[2]) if len(sys.argv)>2 else 1; GREM=int(sys.argv[3]) if len(sys.argv)>3 else 0
 spf=list(range(N+1))
 for i in range(2,int(N**0.5)+1):
     if spf[i]==i:
@@ -72,13 +74,17 @@ def exact_ok(n,f):
                 t=Dp; c=0
                 while t%l==0: t//=l; c+=1
                 if c>=a: continue
-                D=sig(l,a+c)*Dp
+                T=sig(l,a+c)
+                if GREM:
+                    for p,e in Vf:
+                        while T%p==0: T//=p
+                D=T*Dp
                 if n>=D: continue
                 if math.gcd(D,V)!=1: continue
                 if any(D%(K*p) for p,e in Kf): continue
                 return True
     return False
-st=Counter(); ex=[]
+st=Counter(); ex=[]; left=[]
 for n in range(2,N+1):
     m=n; f=[]
     while m>1:
@@ -101,8 +107,17 @@ for n in range(2,N+1):
     if hit: st[(kind,'covered')]+=1
     elif exact_ok(n,f):
         st[(kind,'exact')]+=1
-    elif len(ex)<40 and n>N//2: ex.append(n)
+    else: left.append(n)
 for k in sorted(st): print(k, st[k], round(100*st[k]/st[(k[0],'total')],1))
 tot=sum(v for k,v in st.items() if k[1]=='total'); cov=sum(v for k,v in st.items() if k[1] in('covered','exact'))
 print('all n in [2,N]:',tot,'covered incl. exact',cov,round(100*cov/tot,1))
-print(ex)
+print(len(left),left[:50])
+def _two_pk(n):
+    while n%2==0: n//=2
+    if n==1: return True
+    p=spf[n]
+    while n%p==0: n//=p
+    return n==1
+_l2=[n for n in left if not _two_pk(n)]
+print('left that are not of the form 2^a p^k (those are done by PPAll up to a thin family):',len(_l2),round(100-100*len(_l2)/(N-1),1),'% covered with them')
+print(_l2[:40])
