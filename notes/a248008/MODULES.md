@@ -52,6 +52,7 @@ formal-conjectures (for Mathlib):
 | DensityStep | A248008_density_step.lean |
 | Aliquot | A248008_goldbach_witness.lean |
 | GoldbachCond | A248008_goldbach_conditional.lean |
+| PPGoldbach | A248008_two_pow_prime_pow_goldbach.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -195,4 +196,13 @@ module.
   (HypG implies a witness for every odd n), `two_pow_mul_odd_of_hypG` (HypG implies a witness for
   every n = 2^a n' with n' odd and 2^a | sigma(n')): GoldbachCond, imports Aliquot, small cases by
   `decide +kernel`. `hypG.c L`: HypG holds for every N < 10^9 (cc -O2, 8 s, 62 MB).
+- `prime_power_mul_two_pow_of_hypG` (PPGoldbach, imports PP24 and GoldbachCond): under HypG every
+  n = 2^a p^k (p prime, all a, k >= 0) has a witness. The thin family left by PPAll (k odd,
+  p | 2^(2a+1) - 1, 2^(a+1) | sigma(p^k)) has 2^a | sigma(p^k), so the Goldbach witness applies:
+  p^k - 1 = q1 + q2, m = 2^a q1 q2. Example 1016 = 8 * 127: 126 = 13 + 113, m = 8 * 13 * 113.
+  Also `two_pow_witness` (n = 2^j, m = 2^j - 1).
+- The two certificate types are complementary below 10^6: none of the 69 numbers left by the
+  structural theorems (class_coverage_general.py) has v_2(sigma(n')) < v_2(n); all 69 have a
+  Goldbach witness m = 2^a p q (verified directly). Conversely the even n the Goldbach witness
+  cannot reach are covered by the structural theorems there.
 
