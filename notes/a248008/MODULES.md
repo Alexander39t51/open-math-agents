@@ -218,4 +218,8 @@ module.
   `classd_brute.c lo hi [all]`: least witness by direct search. It reproduces the OEIS remark
   (a(n) > n only for n = 1, 10, 12, 108, 1139 up to 20000); in class (d) below 10^6 the least
   witness has mean 16,750 and maximum 516,192 (n = 935048).
+- **VERIFIED_RANGE.md: every n <= 10^8 has a witness** (Goldbach check for odd n and for even n
+  with 2^a | sigma(R); certificates plus direct check for the 5,573,398 class (d) numbers, of
+  which only 8 * 13 * 61^2 * q, q = 37, 109, 157, 229, needed a direct search). Direct search for
+  every n <= 10^6 agrees.
 
