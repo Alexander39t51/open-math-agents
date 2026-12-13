@@ -44,6 +44,9 @@ formal-conjectures (for Mathlib):
 | ClassUnder | A248008_under_merge.lean |
 | ClassCrit | A248008_critical_pair.lean |
 | ClassMulti | A248008_pigeonhole_master.lean |
+| ClassBoost | A248008_pigeonhole_boost.lean |
+| TwoPowCoprime | A248008_two_pow_mul_coprime.lean |
+| B18 | A248008_18_mul_prime.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -117,3 +120,20 @@ module.
   are 2pq or 124q, proved elsewhere; then 18p with p = 1 mod 12, 50p, ...).
 - `class_witness_check.py N`: every n counted for the switching theorems has a real witness of
   the predicted shape (105385 cases up to 150000).
+- `exact_merge_xb`, `exact_merge_famb`, `unified_famb`, `two_crit_famb`, `boost_of_mod`
+  (ClassBoost, imports ClassMulti and Boost): the master theorems where each option may carry a
+  boost tau: D' | tau sigma(k K) sigma(V), provided tau | sigma(E w) for the cofactor w of
+  m = l^c k w. By the pairing lemma E w = -1 mod tau, tau in {3, 4, 6, 8, 12, 24}, is enough.
+- `two_pow_mul_coprime_under`, `_crit`, `_sat` (TwoPowCoprime, imports ClassMulti): n = 2^a R,
+  R odd, gcd(R, sigma(R)) = 1, 2^b || sigma(R). Witness if R is coprime to sigma(2^(a+b))
+  (b < a), to sigma(2^(2a+1)) (b = a), to sigma(2^(2a)) (b > a).
+- `a248008_18_mul_prime` (B18, imports ClassBoost): every n = 18 p, p > 5 prime. Worked test of
+  the master theorems: p = 1 mod 3 by boost (m = 6 (p + 4)); p = 2 mod 3 with 3 || p + 1 or
+  9 || p + 1 (3 low); 27 | p + 1 and p = 3 mod 4 (saturated); 27 | p + 1 and p = 1 mod 4
+  (critical power of two, `critical_pair_two_gg`).
+- `class_coverage_general.py N [GMAX] [VERIFY_UP_TO] [BOOST]` (replaces the first version):
+  with BOOST = 1 the options D = tau D0 / d are added. N = 300000: 24 n left (1016, 5080, 13208,
+  37592, 49784, 61976, 66040, 74168, 98552, 103292, 110744, 122936, 153125, 159512, 171704,
+  183896, 187960, 196088, 232664, 241865, 244856, 248920, 269240, 281432), all 87658
+  master-theorem cases re-verified as true witnesses. N = 1000000: 69 left, mostly 1016 q
+  (the Mersenne block 8 * 127) and 524224 = 2^6 * 8191.

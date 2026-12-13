@@ -10,12 +10,19 @@ Step 2 (pigeonhole master theorems, ClassMulti: unified_fam, exact_merge_fam, tw
   family of options with the same critical set X has |X| + 1 members that are pairwise
   incongruent modulo every odd x in X (and, when 2 is critical, such a family inside each
   class D / 2^e = 1, 3 mod 4).
-Usage: python3 gen_cov.py N [GMAX] [VERIFY_UP_TO]
+Step 3 (BOOST = 1, ClassBoost: unified_famb, exact_merge_famb, two_crit_famb): options
+  D = tau * D0 / d with tau in {3, 4, 6, 8, 12, 24}, allowed when E w = -1 mod tau for the
+  cofactor w of m (a residue condition on n; the pairing lemma gives tau | sigma(E w)).
+Usage: python3 class_coverage_general.py N [GMAX] [VERIFY_UP_TO] [BOOST]
+Results, GMAX 64: N = 300000 without boost 99.2 % (2400 left); with boost 24 left
+(1016, 5080, 13208, 37592, ...: mostly 1016 q; all 87658 master-theorem cases re-verified as
+true witnesses).  N = 1000000 with boost: 69 left.
 """
 import sys, math, itertools
 from collections import Counter
 N=int(sys.argv[1]); GMAX=int(sys.argv[2]) if len(sys.argv)>2 else 64
 VER=int(sys.argv[3]) if len(sys.argv)>3 else 0
+BOOST=int(sys.argv[4]) if len(sys.argv)>4 else 0
 spf=list(range(N+1))
 for i in range(2,int(N**0.5)+1):
     if spf[i]==i:
@@ -80,7 +87,7 @@ def clique(Ds, mods, size):
         return None
     r=ext([],0)
     return [Ds[i] for i in r] if r else None
-def general(n,f):
+def general(n,f,taus=(1,)):
     roles=[]
     for p,e in f:
         r=['E']+list(range(0,e+1))
@@ -94,20 +101,28 @@ def general(n,f):
             if a==0: unm.append(p)
             else: mer.append((p,e,a))
         if not unm and not mer: continue
-        D0=P; ok=True
-        for p in unm:
+        groups={}
+        kk=1
+        for p,e,j in mer: kk*=p**j
+        for tau in taus:
+          D0=tau*P; ok=True
+          for p in unm:
             while D0%p==0: D0//=p
-        for p,e,j in mer:
+          for p,e,j in mer:
             v=vp(D0,p)
             if v<min(j,e): ok=False; break
             if j<e: D0//=p**(v-j)
             elif j>e: D0//=p**(v-e)
-        if not ok or D0<=n: continue
-        groups={}
-        for d in range(1,GMAX+1):
+          if not ok or D0<=n: continue
+          for d in range(1,GMAX+1):
             if D0%d: continue
             D=D0//d
             if D<=n: break
+            if tau>1:
+                # boost: E w = -1 mod tau for the cofactor w of m = (prod p^j) w
+                if (tau*P)%D: continue
+                if (D-n)%kk: continue
+                if (E*((D-n)//kk))%tau!=tau-1: continue
             good=True; cs=[]
             for p,e,j in mer:
                 v=vp(D,p)
@@ -152,6 +167,9 @@ for n in range(2,N+1):
         if okV(E,Vf,Qf): hit=True; break
     if hit: st[(kind,'switch')]+=1; continue
     r=general(n,f)
+    if not r and BOOST:
+        r=general(n,f,(1,3,4,6,8,12,24))
+        if r: r=('boost '+r[0],)+r[1:]
     if r:
         st[(kind,r[0])]+=1
         if n<=VER:
