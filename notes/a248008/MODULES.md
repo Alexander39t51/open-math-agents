@@ -53,6 +53,7 @@ formal-conjectures (for Mathlib):
 | Aliquot | A248008_goldbach_witness.lean |
 | GoldbachCond | A248008_goldbach_conditional.lean |
 | PPGoldbach | A248008_two_pow_prime_pow_goldbach.lean |
+| GoldbachCor | A248008_goldbach_corollaries.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -222,4 +223,15 @@ module.
   with 2^a | sigma(R); certificates plus direct check for the 5,573,398 class (d) numbers, of
   which only 8 * 13 * 61^2 * q, q = 37, 109, 157, 229, needed a direct search). Direct search for
   every n <= 10^6 agrees.
+- GoldbachCor (imports GoldbachCond; 43 s, standard axioms): `two_pow_card_dvd_sigma` (if every
+  prime of S is odd and divides R exactly once, 2^|S| | sigma(R)), `two_pow_mul_of_hypG_of_card`
+  (HypG gives a witness for n = 2^a R, R odd, when a distinct odd primes divide R exactly once),
+  `squarefree_of_hypG` (HypG gives a witness for every squarefree n). So class (d) contains no
+  squarefree number > 2, and v_2(n) there exceeds the number of primes p || n.
+- Stress tests of class (d) beyond the verified range (`class_d_stress_pq.py`,
+  `class_d_stress_random.py`, both use `gencov_lib.py`): n = 2^a p q with p | q + 1, p up to 10^6
+  (1,200 numbers), and random n = 2^a R with 3 to 7 odd prime powers from small primes (many
+  interlocks), a = v_2(sigma(R)) + 1..3 (about 7,750 numbers, n up to about 10^25): all covered
+  by switch / plain / pigeon certificates. With one critical prime x the pigeonhole needs only two
+  divisors d, d' of D0 with d != d' mod x, which the saturation gain x always pays for.
 
