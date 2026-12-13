@@ -45,6 +45,7 @@ formal-conjectures (for Mathlib):
 | ClassCrit | A248008_critical_pair.lean |
 | ClassMulti | A248008_pigeonhole_master.lean |
 | ClassBoost | A248008_pigeonhole_boost.lean |
+| ClassWindow | A248008_window.lean |
 | TwoPowCoprime | A248008_two_pow_mul_coprime.lean |
 | B18 | A248008_18_mul_prime.lean |
 | PigeonSat | A248008_pigeon_two_pow_merge.lean |
@@ -252,4 +253,13 @@ module.
   rest, so low merges are needed for about 0.75 % of class (d).
 - HypG checked for every N < 10^12 (`hypGseg.c`, result in `hypG_1e12_result.txt`): every odd
   n <= 10^12 has a witness; largest least prime 3457 at n = 599533546359.
-
+- `window` (ClassWindow, imports ClassMulti; 14 Dec 2026): the window theorem. n = 2^a K V, K odd
+  squarefree, sigma(K^2) sigma(V) = 2^b C' with C' odd, K | C', gcd(C', V) = 1, b < a. For a window
+  j0 <= j < j0 + w inside [0, b] with 2^b <= 4^j0 K, such that no prime of K V divides 2^i - 1 for
+  1 <= i < w: if w > omega(V) + 2 #{x | K : x^2 does not divide C'} then n has a witness
+  (m + n = sigma(2^(a+j)) 2^j C' for some j of the window). A prime of V divides at most one of the
+  Mersenne numbers 2^(a+j+1) - 1 of the window, and a critical prime of K is unlucky for at most
+  two j (a quadratic in 2^j). Numerical test: `window_check.py`.
+- Two odd primes (paper proof, TWO_PRIMES.md): every n = 2^a p q with a > v_2((p+1)(q+1)).
+  Programs: `pq_proof.py` (the case tree), `pq_mod.py` (evaluator), `pq_tree.py`, `pq_truth.py`,
+  `pq_truth2.py` (real witnesses), `pq_locked_mersenne.py`, `pq_adv.py`, `pq_adv2.py` (stress).

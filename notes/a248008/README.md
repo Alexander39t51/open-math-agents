@@ -1,4 +1,4 @@
-# A248008: state of the problem (13 Dec 2026)
+# A248008: state of the problem (14 Dec 2026)
 
 Conjecture (Z.-W. Sun, OEIS A248008): for every n >= 1 there is m > 0 with m + n | sigma(m n).
 
@@ -43,9 +43,14 @@ Unconditional, Lean-checked families (see MODULES.md for the exact statements):
 - every squarefree n > 1 whose primes are all 2 mod 3 (and variants with 3); n = 18 p (p > 5);
   n = 124 p; n = 2^a R with gcd(R, sigma(R)) = 1 under explicit conditions;
 - the general switching, merge and pigeonhole theorems listed above.
+- the window theorem (`window`, ClassWindow): n = 2^a K V with enough 2-adic room (more usable
+  exponents j than primes that can spoil them) always has a witness, for any number of primes.
 
 Conditional on `HypG`, Lean-checked: every odd n; every n = 2^a R with 2^a | sigma(R); every
 squarefree n; every n = 2^a p^k.
+
+Paper proof (TWO_PRIMES.md, please check; its case tree is a program tested on 21 million cases):
+- every n = 2^a p q, p < q odd primes, with a > v_2((p+1)(q+1)) (class (d) with two odd primes).
 
 Paper proofs (DENSITY_ONE.md, please check):
 - the n without a witness have density 0, with W(x) = O(x (log_3 x)^2 / log_2 x) by the
@@ -63,9 +68,13 @@ Every odd n <= 10^12 has a witness, and every even n = 2^a R with 2^a | sigma(R)
   needs a different idea (the structural certificates do cover almost all odd n, not all).
 - Side 2 needs a proof that a consistent choice of roles always exists. The hard cases are
   interlocked odd parts (13 | sigma(61^2), 61 | sigma(13^2): n = 8 * 13 * 61^2 * q needed the
-  exact merge) and Mersenne-type primes (x | 2^N - 1, y | 2^(N-1) - 1), where the boosted
-  theorems are needed. Even n = 2^a p q has no short uniform proof (tested: `pq_scheme.py`).
-- Smaller open steps: an unconditional theorem for all n = 2^a p q with b < a; a better exponent
+  exact merge) and Mersenne-type primes (x | 2^N - 1, y | 2^(N-1) - 1). For two odd primes this
+  is now proved (TWO_PRIMES.md): a single "row" m + n = 2^j (2^(a+j+1) - 1) u always exists, using
+  the free factors 2, 4, 8, 3 of sigma of the unknown part of m. (The earlier statement that these
+  cases need the boosted pigeonhole theorems was wrong.)
+- Smaller open steps: the same for three odd primes (more merged primes at once), and n = 2^a p q
+  with a <= b without Goldbach; a Lean version of TWO_PRIMES.md (needs the row lemma with a merged
+  prime that divides only the Mersenne factor); a better exponent
   than 2/3 in Part III by treating typical class (d) numbers (saturate the small primes of R,
   remove the interlocked large ones; the pure removal certificate already fails only when the
   interlocked part exceeds 2^(b+1)).
