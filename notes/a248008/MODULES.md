@@ -50,6 +50,7 @@ formal-conjectures (for Mathlib):
 | PigeonSat | A248008_pigeon_two_pow_merge.lean |
 | PP24 | A248008_two_four_mul_prime_pow.lean |
 | DensityStep | A248008_density_step.lean |
+| Aliquot | A248008_goldbach_witness.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -181,4 +182,12 @@ module.
   sigma(K^2) sigma(V)}. With this, the only part of the density-one theorem not checked by Lean
   is the analytic counting (Mertens, Turan variance, Siegel-Walfisz, Brun-Titchmarsh,
   Hall-Tenenbaum).
+- **Goldbach reduction** (Aliquot, imports only Mathlib): `aliquot_witness` (n = K s(w),
+  gcd(w, K n) = 1, K | sigma(K n): m = K w), `goldbach_witness` (n = K (p + q + 1), p != q primes
+  not dividing n, K | sigma(K n): m = K p q), `goldbach_witness_odd` (K = 1: n - 1 = p + q),
+  `goldbach_witness_two_pow` (n = 2^a n', 2^a | sigma(n'), n' - 1 = p + q), `prime_sq_witness`.
+  Consequences (DENSITY_ONE.md, Part III): under a weak Goldbach hypothesis the conjecture holds
+  for every odd n and every n = 2^a n' with 2^a | sigma(n'); unconditionally the exceptions up to
+  x are O(x / (log x)^(2/3 - eps)), among odd n O(x / (log x)^A). `goldbach_witness.py N`: 93.47 %
+  of n <= 10^6, every odd n except 1, 3, 5, 7, 9, 15, 21.
 

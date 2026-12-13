@@ -6,6 +6,10 @@ below uses only classical analytic number theory and is NOT formalised.
 
 Part I below gives W(x) = O(x log_4 x / log_3 x). Part II (at the end) sharpens this to
 W(x) = O(x (log_3 x)^2 / log_2 x) using the Lean theorem `pigeon_two_pow_merge`.
+Part III (very end, 13 Dec 2026, 09:45 UTC) is a different and much stronger route: a reduction to
+Goldbach's problem. It gives W(x) = O(x / (log x)^(2/3 - eps)), for odd n even
+O(x / (log x)^A) for every A, and it shows that for odd n the conjecture follows from a
+Goldbach-type hypothesis.
 
 Notation: sigma is the sum of divisors, p^e || n means p^e divides n exactly, log_k is the
 k-fold iterated logarithm.
@@ -270,4 +274,108 @@ Total: W(x) = O(x log L / y) = O(x (log L)^2 / L) with L = log log x. QED.
    n <= 200000 and 72 pairs (y, z), with R = floor(log_2 y), whenever (B1), (B3)-(B7) hold the
    construction of the proof gives a true witness: 604245 cases, none bad; 30745 of them have one
    critical prime and 2 have two.
+
+# Part III: reduction to Goldbach's problem
+
+Status: the deterministic lemmas are kernel-checked (module `Aliquot`, file
+`A248008_goldbach_witness.lean`, standard axioms, no sorry). The counting is a paper argument
+from standard results; please check it. I found no trace of this reduction in the OEIS entry or
+in a literature search.
+
+## III.1 The lemmas (Lean-checked)
+
+Write s(w) = sigma(w) - w for the aliquot sum.
+
+`aliquot_witness`: let K, w > 0 with gcd(w, K n) = 1, n = K s(w) and K | sigma(K n). Then
+m = K w is a witness.
+
+Proof. m + n = K w + K s(w) = K sigma(w). Since gcd(w, K n) = 1,
+sigma(m n) = sigma(K n) sigma(w), a multiple of K sigma(w). QED.
+
+`goldbach_witness` (w = p q): let n = K (p + q + 1) with primes p != q not dividing n and
+K | sigma(K n). Then m = K p q is a witness; m + n = K (p + 1)(q + 1).
+
+`goldbach_witness_odd` (K = 1): if n - 1 = p + q with primes p != q not dividing n, then m = p q
+is a witness. Example: n = 25, 24 = 7 + 17, m = 119, m + n = 144, sigma(119 * 25) = 4464 = 31 * 144.
+
+`goldbach_witness_two_pow` (K = 2^a): if n = 2^a n' with n' odd, 2^a | sigma(n'),
+n' - 1 = p + q with primes p != q not dividing n, then m = 2^a p q is a witness.
+(K | sigma(K n) because sigma(2^(2a) n') = (2^(2a+1) - 1) sigma(n').)
+
+`prime_sq_witness` (w = p^2): n = K (p + 1), p not dividing n, K | sigma(K n): m = K p^2.
+
+Why this family is special: for m = K p q with p, q free primes the condition
+m + n | sigma(K n)(p + 1)(q + 1) is a linear equation in p and q only when
+m + n = K (p + 1)(q + 1). All other choices give an equation (c p + d)(c q + d) = const with
+finitely many solutions ("tickets"), like every other certificate in this folder. Parity forces
+n / K to be odd, so K contains the full power of 2 of n.
+
+## III.2 Conditional result
+
+Hypothesis G: every even N >= 22 can be written N = p + q with primes p != q that do not divide
+N + 1.
+
+(The Hardy-Littlewood conjecture gives about N / log^2 N representations, and at most
+omega(N + 1) + 1 unordered ones are excluded, so G is a very weak form of the quantitative
+Goldbach conjecture. `goldbach_witness.py` confirms G for every N < 10^6: the only odd n <= 10^6
+with no such representation of n - 1 are n = 1, 3, 5, 7, 9, 15, 21.)
+
+Theorem III.a. Assume G. Then A248008 holds for every odd n, and for every even n = 2^a n'
+(n' odd) with 2^a | sigma(n').
+
+Proof. Odd n >= 23: apply G to N = n - 1 and `goldbach_witness_odd`. Even n with n' >= 23: apply G
+to N = n' - 1; the primes p, q are odd and do not divide n', so they do not divide n; apply
+`goldbach_witness_two_pow`. The remaining n have n' in {1, 3, 5, 7, 9, 15, 21} and
+2^a | sigma(n') <= 32, so n <= 32 * 21 < 10^6, where witnesses are known. QED.
+
+## III.3 Unconditional result
+
+Theorem III.b. (i) The number of odd n <= x without a witness is O_A(x / (log x)^A) for
+every A. (ii) W(x) = O_eps(x / (log x)^(2/3 - eps)) for every eps > 0.
+
+Proof. Let R(N) be the sum of log p log q over the pairs of primes (p, q) with p + q = N. The
+proof of the theorem of Chudakov, van der Corput and Estermann in the form of Vaughan, The
+Hardy-Littlewood Method, Theorem 3.7, gives for every A
+
+    sum_{N <= y} | R(N) - N S(N) |^2 = O_A( y^3 / (log y)^A ),
+
+with the singular series S(N) >= 1.32 for even N. Hence all even N in (y/2, y] except
+O_A(y / (log y)^A) have R(N) > N / 4, and summing over dyadic ranges the same bound holds for
+N <= y. For such N, the pairs with p = q or with p or q dividing N + 1 contribute at most
+(2 omega(N + 1) + 1) log^2 N < N / 4 (N large), so N has a representation as in G.
+
+(i) follows with N = n - 1. For (ii) let n = 2^a n' be even.
+
+If 2^a | sigma(n'): by `goldbach_witness_two_pow`, n has a witness unless n' - 1 is one of the
+exceptional N. The number of such n <= x is at most
+sum_a O((x / 2^a) / (log (x / 2^a))^A) + O(sqrt x) = O(x / (log x)^A).
+
+If 2^a does not divide sigma(n'): put f(n') = v_2(sigma(n')), so f(n') < a. For 1 < t < 2 the
+number of these n <= x is at most
+
+    sum_{a >= 1} t^(a - 1) sum_{n' <= x / 2^a, n' odd} t^(-f(n')).
+
+h(n') = t^(-f(n')) is multiplicative with values in [0, 1] and h(p) = t^(-v_2(p + 1)). By the
+Hall-Tenenbaum (Halberstam-Richert) upper bound,
+sum_{n' <= y} h(n') << (y / log y) exp(sum_{p <= y} h(p) / p). The primes with v_2(p + 1) = j
+are those = 2^j - 1 (mod 2^(j+1)), so by Mertens in progressions (Brun-Titchmarsh for large j)
+sum_{p <= y} h(p) / p <= kappa log log y + O_t(1) with kappa = sum_{j >= 1} (2 t)^(-j)
+= 1 / (2 t - 1). So the inner sum is O_t((x / 2^a) (log x)^(kappa - 1)) for 2^a <= sqrt x, the
+terms with 2^a > sqrt x contribute O(x (t / 2)^(log_2 x / 2)), and the sum over a converges
+because t < 2. The total is O_t(x (log x)^(-(2t - 2) / (2t - 1))); let t tend to 2. QED.
+
+Remarks.
+1. With the exceptional set bound of Montgomery and Vaughan one expects O(x^(1 - delta)) in (i);
+   this needs their lower bound for the number of representations outside the exceptional set,
+   which I did not check.
+2. The even n not reached are exactly those with v_2(sigma(n')) < v_2(n) (up to the rare use of
+   K with odd prime factors), for example n = 2^a, n = 4 p with p = 1 (mod 4), n = 2 * square.
+   Their number up to x is of order x / (log x)^(2/3); these need the certificates of the other
+   modules.
+3. Numbers (`goldbach_witness.py 1000000`): the Goldbach witness exists for 93.47 % of n <= 10^6
+   (92.26 % at 10^5, 90.12 % at 10^4): all odd n except the six listed, and all even n with an
+   admissible K except 29 small ones; 65,254 even n have no admissible K. Witnesses re-verified
+   directly for n <= 3000 in that run (and n <= 20000 in the run to 300,000).
+4. More generally any n = K s(w) with w prime to n works. s(w) is odd only for odd non-square w
+   (w is odd when n is even), which is why even n / K cannot be used.
 
