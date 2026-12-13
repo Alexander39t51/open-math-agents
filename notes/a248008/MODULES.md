@@ -48,6 +48,7 @@ formal-conjectures (for Mathlib):
 | TwoPowCoprime | A248008_two_pow_mul_coprime.lean |
 | B18 | A248008_18_mul_prime.lean |
 | PigeonSat | A248008_pigeon_two_pow_merge.lean |
+| PP24 | A248008_two_four_mul_prime_pow.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -156,4 +157,19 @@ module.
   kernel-checked theorem, and every instance was re-verified as a true witness.
 - Families n = c p (script `cp_fam.py` in the handoff): for every c <= 3000 except c = 1016 = 8 * 127
   all 150 sampled primes p > 20000 are covered by the structural theorems with boost.
+- `PP.two_mul_prime_pow_all`, `PP.four_mul_prime_pow_all` (PP24, imports ClassBoost and PPAll; the two
+  import chains are compatible): every n = 2 p^k and every n = 4 p^k (p odd prime, k >= 1). The
+  cases left by PPAll are 2 * 7^k and 4 * 31^k with k odd: `two_mul_seven_pow_odd`
+  (m = 3 sigma(7^k) - n, w = m/2 = 2 mod 3) and `four_mul_31_pow_odd` (m = 6 sigma(31^k) - n,
+  w = m/4 = 5 mod 6), both by `unified_famb`.
+  For a = 3 the open case is 8 * 127^k, k odd: no boost works (the size needs tau >= 8, but
+  w = 1 mod 8 or the 2-part of D drops below 2^4). For general a the thin family of PPAll shrinks
+  further (not in Lean): with M = 2^(2a+1) - 1 = p^j M', p not dividing M', 2^b || sigma(p^k):
+  M' >= 2^a gives m = M' sigma(p^k) - n; (2^(2a) - 1) sigma(p^k) > 2^(b+1) p^k gives
+  m = (2^(2a) - 1) sigma(p^k) / 2^(b-a+1) - n (2 under-merged with c = a - 1; p cannot divide
+  2^(2a) - 1 because it divides 2^(2a+1) - 1).
+- `witness_count.py M n1 n2 ...`: number of witnesses m <= M. It grows like a constant times
+  log M for every n tried (n = 1016: 1, 9, 22, 50, 64 witnesses up to 10^2 ... 10^6;
+  n = 14: 4, 7, 15, 26, 33), so heuristically every n has infinitely many witnesses, about a
+  fixed number per decade.
 
