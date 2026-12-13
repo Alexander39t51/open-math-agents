@@ -60,3 +60,12 @@ Chains:
 
 `A248Old` and `A248TwoAP` both define `powModAux`, so the two chains cannot be imported into one
 module.
+- Update 13 Dec 2026 (later the same day): both modules now carry a free cofactor `E` and the
+  general forms `class_free_V` / `class_free_V_odd`: n = E (∏ Q) V with V ANY number coprime to
+  σ(V) (prime powers allowed; no kernel needed), Q primes dividing σ(V), E ≤ Π (product of the
+  saturated primes) and 4E ≤ xΠ (2E ≤ xΠ in the odd variant) for a critical x, or, with one or two
+  critical primes, just 4E ≤ (their product) Π. The hypothesis on x² + x + 1 is only needed for
+  primes of V and critical primes. `class_free_coverage_all_n.py N 0` counts what they cover over
+  ALL n (best split n = E·Q·V): 60.5 % of n ≤ 300000 (prime powers 100 %, squarefree 87.2 %,
+  other non-squarefree 16.2 %); `N 1` estimates the same with saturated prime powers allowed in
+  the merged part (70.9 %, not yet formalised).
