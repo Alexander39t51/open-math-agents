@@ -205,4 +205,17 @@ module.
   structural theorems (class_coverage_general.py) has v_2(sigma(n')) < v_2(n); all 69 have a
   Goldbach witness m = 2^a p q (verified directly). Conversely the even n the Goldbach witness
   cannot reach are covered by the structural theorems there.
+- Class (d) = even n = 2^a R (R odd) with 2^a not dividing sigma(R): the n the Goldbach witness
+  cannot reach. Tools:
+  `class_d_simple.py N`: the simplest certificate (`under_merge_g`, K = 1: D = sigma(R) and
+  2^(a+b+1) - 1 without the primes of R, b = v_2(sigma(R))) covers 62,566 of the 71,221 class (d)
+  numbers below 10^6.
+  `class_d_certificates.py N 64 0 1 LO out.txt`: the pigeonhole master theorems with boost on
+  class (d) only, writing the candidate values D = m + n. Up to 2 * 10^7: 1,202,703 numbers, all
+  covered except 14318408 = 8 * 13 * 37 * 61^2 (covered by exact merge, l = 2, c = 4).
+  `verify_certs.c out.txt`: independent check that D | sigma((D - n) n) for one candidate per n
+  (trial division, no theory), with a direct search as fallback.
+  `classd_brute.c lo hi [all]`: least witness by direct search. It reproduces the OEIS remark
+  (a(n) > n only for n = 1, 10, 12, 108, 1139 up to 20000); in class (d) below 10^6 the least
+  witness has mean 16,750 and maximum 516,192 (n = 935048).
 
