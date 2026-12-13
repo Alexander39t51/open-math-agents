@@ -28,7 +28,7 @@ Write n = 2^a R with R odd and b = v_2(sigma(R)).
    prime power of n gets a role (unmerged, low, saturated, critical, under-merged 2) and critical
    primes are settled by a pigeonhole over several D. Lean: `under_merge_g`, `exact_merge_fam`,
    `unified_fam`, `two_crit_fam` and the boosted versions `unified_famb`, ... (ClassUnder,
-   ClassCrit, ClassMulti, ClassBoost). Every class (d) number up to 10^8 (5,573,398 numbers) is an
+   ClassCrit, ClassMulti, ClassBoost). Every class (d) number up to 10^9 (50,662,961 numbers) is an
    instance; so are about 9,000 random or adversarial ones up to 10^25 and 2,000 pairs of
    Mersenne-type primes. There is no proof that this always works.
 
@@ -53,7 +53,7 @@ Paper proofs (DENSITY_ONE.md, please check):
 - by the Goldbach route (Part III): odd n without a witness up to x are O_A(x / (log x)^A), and
   W(x) = O_eps(x / (log x)^(2/3 - eps)).
 
-Computation (VERIFIED_RANGE.md): **every n <= 10^8 has a witness** (the OEIS b-file stops at
+Computation (VERIFIED_RANGE.md): **every n <= 10^9 has a witness** (the OEIS b-file stops at
 10^4). Direct search for n <= 10^6: a(n) > n only for n = 1, 10, 12, 108, 1139.
 
 ## What a proof would need

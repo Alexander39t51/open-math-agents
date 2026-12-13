@@ -243,4 +243,11 @@ module.
   N = a + b + 1 <= 130 (1,922 pairs): the restricted scheme fails for (N, x, y) =
   (48, 673, 13264529) and (100, 1801, 73), which need the boosted theorems; the full machinery
   covers all. So even n = 2^a p q has no short uniform certificate.
+- **Every n <= 10^9 has a witness** (VERIFIED_RANGE.md, rewritten). Pipeline for class (d):
+  `classd_fast.c LIM OUT [LO [SAMPLE]]` (simplest certificate, segmented, 7 s for 10^9; writes the
+  rest as "a p1 e1 ..."), `hard_certs.py IN OUT` (master theorems, candidates D), `verify_certs2.c`
+  (direct check with complete factoring by Pollard rho; replaces verify_certs.c). Up to 10^9:
+  50,662,961 numbers, 46,174,368 simple, 4,488,552 by candidates, 41 = 8 * 13 * 61^2 * q by direct
+  search and exact merge. `tier2_probe.py`: unmerged / fully merged roles only cover 91.5 % of the
+  rest, so low merges are needed for about 0.75 % of class (d).
 

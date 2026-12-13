@@ -383,7 +383,7 @@ Remarks.
    R(N) >> N^(1 - delta), far more than the O(sqrt N log^2 N) from prime powers and the
    (2 omega(N + 1) + 1) log^2 N from excluded pairs. I read this off the survey's outline and did
    not check the original paper line by line.
-   (Proof of III.b re-read line by line on 13 Dec, 13:30 UTC: no error found. Numerically the
+   (Proof of III.b re-read line by line on 13 Dec, about 13:00 UTC: no error found. Numerically the
    count of even n with v_2(sigma(n')) < v_2(n) is 71,221 / 1,202,703 / 5,573,398 at
    10^6 / 2 * 10^7 / 10^8, that is 0.41 / 0.39 / 0.39 times x / (log x)^(2/3).)
 2. The even n not reached are exactly those with v_2(sigma(n')) < v_2(n) (up to the rare use of
