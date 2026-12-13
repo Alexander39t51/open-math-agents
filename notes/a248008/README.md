@@ -19,7 +19,7 @@ Write n = 2^a R with R odd and b = v_2(sigma(R)).
    N + 1) implies the conjecture on this side. Lean: `odd_of_hypG`, `two_pow_mul_odd_of_hypG`
    (GoldbachCond), `squarefree_of_hypG`, `two_pow_mul_of_hypG_of_card` (GoldbachCor),
    `prime_power_mul_two_pow_of_hypG` (every n = 2^a p^k, PPGoldbach).
-   `HypG` is checked for N < 10^9 (`hypG.c`) and further (`hypGseg.c`, see the handoff).
+   `HypG` is checked for every N < 10^12 (`hypG.c`, `hypGseg.c`).
 
 2. **Structural side: b < a** ("class (d)": 2^a, 4p with p = 1 mod 4, 2 * square, ...; about
    0.39 x / (log x)^(2/3) numbers up to x). No Goldbach family reaches these (parity: the only
@@ -55,6 +55,7 @@ Paper proofs (DENSITY_ONE.md, please check):
 
 Computation (VERIFIED_RANGE.md): **every n <= 10^9 has a witness** (the OEIS b-file stops at
 10^4). Direct search for n <= 10^6: a(n) > n only for n = 1, 10, 12, 108, 1139.
+Every odd n <= 10^12 has a witness, and every even n = 2^a R with 2^a | sigma(R), R <= 10^12.
 
 ## What a proof would need
 

@@ -250,4 +250,6 @@ module.
   50,662,961 numbers, 46,174,368 simple, 4,488,552 by candidates, 41 = 8 * 13 * 61^2 * q by direct
   search and exact merge. `tier2_probe.py`: unmerged / fully merged roles only cover 91.5 % of the
   rest, so low merges are needed for about 0.75 % of class (d).
+- HypG checked for every N < 10^12 (`hypGseg.c`, result in `hypG_1e12_result.txt`): every odd
+  n <= 10^12 has a witness; largest least prime 3457 at n = 599533546359.
 

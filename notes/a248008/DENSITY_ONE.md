@@ -320,7 +320,8 @@ omega(N + 1) + 1 unordered ones are excluded, so G is a very weak form of the qu
 Goldbach conjecture. `hypG.c` (8 seconds) confirms G for every N < 10^9: the only odd n <= 10^9
 with no such representation of n - 1 are n = 1, 3, 5, 7, 9, 15, 21, and the least prime p needed
 is at most 1789. So every odd n <= 10^9 has a witness, and every n = 2^a n' with n' <= 10^9 odd
-and 2^a | sigma(n').)
+and 2^a | sigma(n'). Later the same day `hypGseg.c` extended this to every N < 10^12:
+no failure, least prime at most 3457.)
 
 Theorem III.a. Assume G. Then A248008 holds for every odd n, and for every even n = 2^a n'
 (n' odd) with 2^a | sigma(n').

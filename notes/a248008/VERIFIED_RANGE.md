@@ -41,7 +41,7 @@ Cross-check: `classd_brute.c 1 1000000 all` searches the least witness for every
 directly: no n without a witness, a(n) > n only for n = 1, 10, 12, 108, 1139, the largest least
 witness is 599,414 (n = 812,794), the mean is 12,249.
 
-Odd n are covered much further by `hypGseg.c`; see the last line of this file.
+Odd n are covered much further by `hypGseg.c`; see the end of this file.
 
 To reproduce (about 15 minutes, a few MB of memory, 300 MB of disk):
 
@@ -50,4 +50,16 @@ To reproduce (about 15 minutes, a few MB of memory, 300 MB of disk):
     cc -O2 -o verify_certs2 verify_certs2.c && ./verify_certs2 hard.txt.sample 10
     python3 hard_certs.py hard.txt certs.txt          # needs gencov_lib.py
     ./verify_certs2 certs.txt 30000000
+
+## Odd n up to 10^12
+
+`hypGseg.c` (segmented, a few MB) confirms Hypothesis G for every odd n in [23, 10^12]: n - 1 = p + q
+with primes p != q not dividing n; no failure, and the least prime p needed is at most 3457
+(at n = 599,533,546,359). The run was done in two parts, 10^9 .. 584,847,116,800 and
+584,847,116,801 .. 10^12 (`hypG_1e12_result.txt`; about 2.5 hours in all). So:
+
+- every odd n <= 10^12 has a witness m = p q;
+- every even n = 2^a R with 2^a | sigma(R) and R <= 10^12 has a witness m = 2^a p q.
+
+Only the class (d) numbers between 10^9 and 10^12 are not covered by a computation.
 

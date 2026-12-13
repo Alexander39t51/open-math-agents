@@ -1,0 +1,6 @@
+# hypGseg 1000000001 1000000000000, run in two parts (the first was interrupted at 584847116800; no FAIL line in either part)
+# part 1, last progress line:
+up to 584847116800: fails 0, max p 3163 at n=244885595673
+# part 2 (584847116801 .. 10^12), final lines:
+up to 997566630400: fails 0, max p 3457 at n=599533546359
+odd n in [584847116801,1000000000000]: fails 0; largest least prime p used: 3457 at n=599533546359
