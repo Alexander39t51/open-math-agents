@@ -257,3 +257,8 @@ Total: W(x) = O(x log L / y) = O(x (log L)^2 / L) with L = log log x. QED.
    (B5). These cases are of the kind treated by the other theorems of this folder (prime powers
    in the merged part, switching), so the bound can probably be improved further. This has not
    been worked out.
+3. The Claim of Step 2 was also tested by brute force (`density_claim_check.py 200000`): for all
+   n <= 200000 and 72 pairs (y, z), with R = floor(log_2 y), whenever (B1), (B3)-(B7) hold the
+   construction of the proof gives a true witness: 604245 cases, none bad; 30745 of them have one
+   critical prime and 2 have two.
+
