@@ -49,6 +49,7 @@ formal-conjectures (for Mathlib):
 | B18 | A248008_18_mul_prime.lean |
 | PigeonSat | A248008_pigeon_two_pow_merge.lean |
 | PP24 | A248008_two_four_mul_prime_pow.lean |
+| DensityStep | A248008_density_step.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -172,4 +173,12 @@ module.
   log M for every n tried (n = 1016: 1, 9, 22, 50, 64 witnesses up to 10^2 ... 10^6;
   n = 14: 4, 7, 15, 26, 33), so heuristically every n has infinitely many witnesses, about a
   fixed number per decade.
+- `density_step` (DensityStep, imports PigeonSat): the deterministic step of the density estimate
+  (DENSITY_ONE.md, Part II, Step 2) for arbitrary finite prime sets S, TK, U, G: if y <= z,
+  2^R <= y, |TK| <= R, every p in S divides q + 1 for at least e p + R + 1 primes q in G, and the
+  three non-divisibility conditions (B5)-(B7) hold, then n = prod_{S, TK} p^(e p) * prod_{U, G} q
+  has a witness. Proved from `pigeon_two_pow_merge` with X = {u in TK : u^2 does not divide
+  sigma(K^2) sigma(V)}. With this, the only part of the density-one theorem not checked by Lean
+  is the analytic counting (Mertens, Turan variance, Siegel-Walfisz, Brun-Titchmarsh,
+  Hall-Tenenbaum).
 

@@ -137,6 +137,9 @@ the bound of the theorem with L = log log x. QED.
 Status: paper proof (13 Dec 2026). Algebraic core: the kernel-checked Lean theorem
 `A248008.pigeon_two_pow_merge` (module `PigeonSat`, file `A248008_pigeon_two_pow_merge.lean`),
 a corollary of the pigeonhole master theorem `unified_fam`. Counting not formalised.
+The deterministic Step 2 (conditions (B1)-(B7) imply a witness) is also kernel-checked:
+`A248008.density_step` (module `DensityStep`, file `A248008_density_step.lean`). So the only part
+of Theorem II that is not machine-checked is the counting in Step 3.
 
 ## Theorem II
 
@@ -182,6 +185,12 @@ For n <= x let V0 be the product of the primes q > z dividing n. Conditions:
     (B7) n has no two prime factors u, u' in (y, z] with u | u' + 1.
 
 Claim: if 1 < n <= x satisfies (B1)-(B7), then n has a witness.
+
+(Lean: `density_step S TK U G e y z R`. Here S is the set of primes <= y of n together with 2,
+with exponents e p >= 0; TK and U are the primes of n in (y, z] that do / do not divide
+A = prod_{q in G} (q + 1); G is the set of primes > z of n; all primes outside S have exponent 1
+by (B1). The hypotheses are y <= z, 2^R <= y and (B3)-(B7) in exactly the form below; (B2) is
+only used in the counting. The conclusion is a witness for n = prod p^(e p) * prod q.)
 
 Proof. Let T be the set of primes of n in (y, z]; by (B1) each divides n exactly once, and V0 is
 squarefree. Let U be the set of u in T that do not divide sigma(V0), and put
