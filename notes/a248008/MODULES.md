@@ -40,6 +40,8 @@ formal-conjectures (for Mathlib):
 | PPAll | A248008_prime_power_all.lean |
 | ClassFree | A248008_class_free.lean |
 | ClassFree2 | A248008_class_free_odd.lean |
+| ClassPP | A248008_class_prime_powers.lean |
+| ClassUnder | A248008_under_merge.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -60,12 +62,21 @@ Chains:
 
 `A248Old` and `A248TwoAP` both define `powModAux`, so the two chains cannot be imported into one
 module.
-- Update 13 Dec 2026 (later the same day): both modules now carry a free cofactor `E` and the
-  general forms `class_free_V` / `class_free_V_odd`: n = E (∏ Q) V with V ANY number coprime to
-  σ(V) (prime powers allowed; no kernel needed), Q primes dividing σ(V), E ≤ Π (product of the
-  saturated primes) and 4E ≤ xΠ (2E ≤ xΠ in the odd variant) for a critical x, or, with one or two
-  critical primes, just 4E ≤ (their product) Π. The hypothesis on x² + x + 1 is only needed for
-  primes of V and critical primes. `class_free_coverage_all_n.py N 0` counts what they cover over
-  ALL n (best split n = E·Q·V): 60.5 % of n ≤ 300000 (prime powers 100 %, squarefree 87.2 %,
-  other non-squarefree 16.2 %); `N 1` estimates the same with saturated prime powers allowed in
-  the merged part (70.9 %, not yet formalised).
+- Update 13 Dec 2026 (later the same day): ClassFree and ClassFree2 now carry a free cofactor `E`
+  and the general forms `class_free_V` / `class_free_V_odd`: n = E (prod Q) V with V ANY number
+  coprime to sigma(V) (prime powers allowed; no kernel needed), Q primes dividing sigma(V),
+  E <= Pi (product of the saturated primes) and 4E <= x Pi (2E <= x Pi in the odd variant) for a
+  critical x, or, with one or two critical primes, just 4E <= (their product) Pi. The hypothesis
+  on x^2 + x + 1 is only needed for primes of V and critical primes.
+- `class_free_V_pp` (ClassPP, imports ClassFree): the merged part may contain a saturated block J
+  of prime powers, n = E (prod Q) J V with J p | sigma(V) for every prime p | J (4 J p | sigma(V)
+  when Q has a critical prime). Built on `switch_merge_pp`, the switch theorem for a merged part
+  K that need not be squarefree (saturated means K p | D0).
+- `under_merge` (ClassUnder, imports ClassPP): n = E l^a K V, D' | sigma(K^2) sigma(V), K | D',
+  l^b || D' with b < a; then m = sigma(l^(a+b)) D' - n is a witness when K p | D for the primes
+  of K, gcd(D, V) = 1 and n < D (D = sigma(l^(a+b)) D'). This is `exact_merge` with the valuation
+  forced to be b.
+- `class_coverage_all_n.py N` counts what `class_free_V_pp`, `class_free_V_odd` and `under_merge`
+  cover over ALL n <= N (best split of n): 85.7 % of n <= 300000 (prime powers 100 %, squarefree
+  88.5 %, other non-squarefree 78.8 %). What is left is mostly n = (small number) * (large
+  prime), and the case of a prime power l^a || n with l^a || D' (valuation depends on n).
