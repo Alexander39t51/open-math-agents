@@ -4,6 +4,9 @@ Status: paper proof (13 Dec 2026). The algebraic core is the kernel-checked Lean
 `A248008.saturated_merge` (module `Master`, file `A248008_master.lean`). The counting part
 below uses only classical analytic number theory and is NOT formalised.
 
+Part I below gives W(x) = O(x log_4 x / log_3 x). Part II (at the end) sharpens this to
+W(x) = O(x (log_3 x)^2 / log_2 x) using the Lean theorem `pigeon_two_pow_merge`.
+
 Notation: sigma is the sum of divisors, p^e || n means p^e divides n exactly, log_k is the
 k-fold iterated logarithm.
 
@@ -126,3 +129,131 @@ the bound of the theorem with L = log log x. QED.
    to the first power ("critical" primes). The switching and pigeonhole theorems treat exactly
    that case, so the exceptional set can be thinned further, but not to the empty set by
    density arguments alone.
+
+---
+
+# Part II: a sharper estimate, W(x) = O(x (log_3 x)^2 / log_2 x)
+
+Status: paper proof (13 Dec 2026). Algebraic core: the kernel-checked Lean theorem
+`A248008.pigeon_two_pow_merge` (module `PigeonSat`, file `A248008_pigeon_two_pow_merge.lean`),
+a corollary of the pigeonhole master theorem `unified_fam`. Counting not formalised.
+
+## Theorem II
+
+    W(x) = O( x (log log log x)^2 / log log x ).
+
+The gain over Part I comes from treating the primes p of n near log log n ("transition
+primes") instead of excluding them: such a prime goes into V if it does not divide sigma(V),
+into K otherwise, and if it divides sigma(K^2) sigma(V) only to the first power ("critical")
+it is resolved by a pigeonhole over the r + 1 numbers sigma(K^2) sigma(V) / 2^i.
+
+## Step 1: the algebraic input (Lean-checked)
+
+`pigeon_two_pow_merge`: let n = K V with gcd(K, V) = 1, let X be a set of r primes, and suppose
+
+    (P1)  sigma(K^2) sigma(V) = K * 2^(r+1) * Q,
+    (P2)  every prime p | K is 2, or divides Q, or lies in X,
+    (P3)  every x in X satisfies: x does not divide Q, and x > 2^r,
+    (P4)  gcd(V, sigma(K^2) sigma(V)) = 1,
+    (P5)  V < 2 Q.
+
+Then n has a witness m (one of sigma(K^2) sigma(V) / 2^i - n, 0 <= i <= r).
+
+(Reason: put D_i = K 2^(r+1-i) Q. Every prime of K outside X divides D_i to a higher power
+than n. If x in X failed for two indices i < j, then K x would divide
+D_i - D_j = K 2^(r+1-j) Q (2^(j-i) - 1), so x | 2^(j-i) - 1 < x, impossible. So each x spoils
+at most one of the r + 1 options, and one option is good for all x.)
+
+## Step 2: seven conditions that imply (P1)-(P5)
+
+Fix a large x and put
+
+    L = log log x,   y = L / (20 log L),   z = L^2,   R = floor(log_2 y).
+
+For n <= x let V0 be the product of the primes q > z dividing n. Conditions:
+
+    (B1) p^2 does not divide n for any prime p > y;
+    (B2) no prime power p^e with p <= y and p^e > L^3 divides n;
+    (B3) n has at most R prime factors in (y, z];
+    (B4) for every prime p <= y that divides n, and also for p = 2, with p^e || n (e >= 0):
+         n has at least e + R + 1 distinct prime factors q > z with q = -1 (mod p);
+    (B5) n has no two prime factors q, q' with q > z and q | q' + 1;
+    (B6) there are no primes p, q | n with p <= z, q > y, p^e || n and q | sigma(p^(2e));
+    (B7) n has no two prime factors u, u' in (y, z] with u | u' + 1.
+
+Claim: if 1 < n <= x satisfies (B1)-(B7), then n has a witness.
+
+Proof. Let T be the set of primes of n in (y, z]; by (B1) each divides n exactly once, and V0 is
+squarefree. Let U be the set of u in T that do not divide sigma(V0), and put
+V = V0 * prod(U), K = n / V. Then gcd(K, V) = 1, V is squarefree, and
+D0 := sigma(K^2) sigma(V) = sigma(K^2) sigma(V0) prod_{u in U} (u + 1).
+
+(P4): Let q be a prime of V0. It does not divide sigma(V0) by (B5). It does not divide u + 1
+for u in U, because u + 1 <= z + 1 is even, so its prime factors are < q. It does not divide
+sigma(K^2), the product of the sigma(p^(2e)) over p^e || K, by (B6) (the primes of K are <= z).
+Let u be in U. It does not divide sigma(V0) by definition, it does not divide u' + 1 for
+u' in U by (B7), and it does not divide sigma(K^2) by (B6).
+
+(P1): By (B4), every odd prime power p^e || K with p <= y satisfies p^(e+1) | sigma(V0), and
+2^(e_2 + R + 1) | sigma(V0), where 2^(e_2) || n (each prime q > z is odd, and V0 is squarefree).
+Every p in T \ U divides sigma(V0). So K | D0. Let X be the set of x in T \ U with x^2 not
+dividing D0, and r = |X|. Then r <= R by (B3), so K 2^(r+1) | D0; put Q = D0 / (K 2^(r+1)).
+
+(P2): an odd prime p <= y of K divides D0 / K, hence Q. A prime of T \ U outside X divides D0
+twice and K once, so it divides Q.
+
+(P3): x in X divides D0 exactly once, and K once, so not Q. And x > y >= 2^R >= 2^r.
+
+(P5): by (B4) for p = 2, V0 > 1, so sigma(V) > V and K 2^(r+1) Q = D0 > K^2 V. Since
+K >= prod(X) >= 3^r >= 2^r, this gives 2 Q > K V / 2^r >= V. QED.
+
+## Step 3: each condition fails for O(x (log L)^2 / L) integers n <= x
+
+(B1) At most 2x / y.
+
+(B2) At most x y / L^3.
+
+(B3) An n that fails is divisible by a product of R + 1 distinct primes of (y, z]. With
+S = sum_{y < p <= z} 1/p <= log(log z / log y) + O(1 / log y) <= 2, the number of failures is at
+most x S^(R+1) / (R+1)! <= x (2e / (R+1))^(R+1) = O(x L^(-2)), because R + 1 >= log L.
+
+(B4) Fix p <= y and e >= 0 with p^e <= L^3 (larger powers: (B2)). Let Q_p be the set of primes
+q > z with q = -1 (mod p), w(n) the number of q in Q_p dividing n, k = e + R. As in Part I,
+the number of failures for (p, e) is at most #{n' <= X : w(n') <= k}, X = x / p^e, and this is
+at most 2^k sum_{n' <= X} 2^(-w(n')). The function f = 2^(-w) is multiplicative with values in
+(0, 1], so by the Hall-Tenenbaum mean value theorem (Tenenbaum, Introduction to Analytic and
+Probabilistic Number Theory, III.3, Theorem 3.5 and its corollary; numbering from memory)
+
+    sum_{n' <= X} f(n') << X prod_{q <= X} (1 - 1/q)(1 + f(q)/q + f(q^2)/q^2 + ...)
+                        = X prod_{q in Q_p, q <= X} (1 - 1/(2q)) <= X exp(-mu / 2),
+
+mu = sum_{q in Q_p, q <= X} 1/q. As in Part I (Siegel-Walfisz for the modulus p <= log t,
+t >= log x; for p = 2 Mertens), mu >= (L - 2 - log L)/(p - 1) - o(1) >= 18 log L, because
+p <= y = L / (20 log L). Also k <= 3 log_2 L + log_2 L <= 6 log L, so 2^k <= L^4.2. Hence the
+number of failures for (p, e) is O(x p^(-e) L^(-4.8)), and summing over e >= 0 and p <= y gives
+O(x y L^(-4.8)) = O(x L^(-3.8)).
+
+(B5) As (A5) of Part I with z = L^2: O(x L / z + x log z / z) = O(x / L).
+
+(B6) For p <= y we may assume p^e <= L^3 by (B2); then sigma(p^(2e)) < 2 L^6 < y^10 has at
+most 9 prime factors q > y, and the number of failures is at most
+sum_{p <= y} sum_e 9x / (p^e y) = O(x log log L / y). For p in (y, z] we have e = 1 by (B1),
+sigma(p^2) < 2 z^2 < y^7 has at most 6 prime factors q > y, and the number of failures is at
+most sum_{y < p <= z} 6x / (p y) = O(x / y).
+
+(B7) At most x sum_{u > y} (1/u) sum_{u' <= z, u' = -1 (mod u)} 1/u'
+<= x sum_{u > y} (4 + 2 log z) / u^2 = O(x log L / y).
+
+Total: W(x) = O(x log L / y) = O(x (log L)^2 / L) with L = log log x. QED.
+
+## Remarks on Part II
+
+1. Numerically (`density_check2.py`): the proportion of n <= N for which some split n = K V
+   satisfies (P1)-(P5) is 67.2 % at 10^4, 69.9 % at 10^5, 72.3 % at 10^6, 73.3 % at 3 * 10^6
+   (Part I: 59.1 %, 59.9 %, 60.8 %, 61.2 %). All cases below 30000 were re-checked: one of the
+   r + 1 options is a true witness.
+2. The remaining exceptional n are, in order of size of the bound: two primes near log log n with
+   u | u' + 1 (B7), a square of a prime near log log n (B1), and a prime q > z dividing q' + 1
+   (B5). These cases are of the kind treated by the other theorems of this folder (prime powers
+   in the merged part, switching), so the bound can probably be improved further. This has not
+   been worked out.

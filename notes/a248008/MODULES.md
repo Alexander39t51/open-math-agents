@@ -47,6 +47,7 @@ formal-conjectures (for Mathlib):
 | ClassBoost | A248008_pigeonhole_boost.lean |
 | TwoPowCoprime | A248008_two_pow_mul_coprime.lean |
 | B18 | A248008_18_mul_prime.lean |
+| PigeonSat | A248008_pigeon_two_pow_merge.lean |
 
 Chains:
 - `class_two_mod_three` (every squarefree n > 1 with all prime factors = 2 mod 3):
@@ -142,4 +143,17 @@ module.
   (Master) with K = the part of n made of primes below (log log x)^(1 - eps); counting: Mertens,
   Turan's variance bound, Siegel-Walfisz, Brun-Titchmarsh. `density_check.py N` measures how
   often such a split works (60.8 % at 10^6: the convergence is very slow).
+- `pigeon_two_pow_merge` (PigeonSat, imports ClassMulti): n = K V, sigma(K^2) sigma(V) = K 2^(r+1) Q
+  prime to V, every prime of K is 2, divides Q, or lies in a set X of r primes with x not dividing Q
+  and x > 2^r, and V < 2 Q. Then one of sigma(K^2) sigma(V) / 2^i - n, i <= r, is a witness.
+  Used in `DENSITY_ONE.md`, Part II: the number of n <= x without a witness is
+  O(x (log_3 x)^2 / log_2 x). `density_check2.py N` measures both criteria (72.3 % at 10^6).
+- `class_coverage_exact.py CMAX left.pkl NEWMAX`: second pass over the numbers left by
+  `class_coverage_general.py`, with the exponent c of one prime l chosen from n (hval1/hval2 of
+  `exact_merge_famb`) and optionally one new prime l < NEWMAX. Of the 69 numbers left below 10^6,
+  66 are covered with c from n (mostly l = 2, c = a + 1 ... a + 10) and the last three
+  (5080, 74168, 153125) with a new prime (7, 3, 2). So every n <= 10^6 is an instance of a
+  kernel-checked theorem, and every instance was re-verified as a true witness.
+- Families n = c p (script `cp_fam.py` in the handoff): for every c <= 3000 except c = 1016 = 8 * 127
+  all 150 sampled primes p > 20000 are covered by the structural theorems with boost.
 
