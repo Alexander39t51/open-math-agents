@@ -363,7 +363,11 @@ number of these n <= x is at most
 h(n') = t^(-f(n')) is multiplicative with values in [0, 1] and h(p) = t^(-v_2(p + 1)). By the
 Hall-Tenenbaum (Halberstam-Richert) upper bound,
 sum_{n' <= y} h(n') << (y / log y) exp(sum_{p <= y} h(p) / p). The primes with v_2(p + 1) = j
-are those = 2^j - 1 (mod 2^(j+1)), so by Mertens in progressions (Brun-Titchmarsh for large j)
+are those = 2^j - 1 (mod 2^(j+1)). The uniform Mertens theorem for progressions (Norton;
+Pomerance, On the distribution of amicable numbers, Theorem 1) says
+sum_{p <= y, p = c (mod k)} 1/p = log log y / phi(k) + 1 / p(k, c) + O(log(2k) / phi(k)),
+where p(k, c) >= 2^j - 1 is the least prime of the progression. With k = 2^(j+1), phi(k) = 2^j,
+and summing over j with the weights t^(-j):
 sum_{p <= y} h(p) / p <= kappa log log y + O_t(1) with kappa = sum_{j >= 1} (2 t)^(-j)
 = 1 / (2 t - 1). So the inner sum is O_t((x / 2^a) (log x)^(kappa - 1)) for 2^a <= sqrt x, the
 terms with 2^a > sqrt x contribute O(x (t / 2)^(log_2 x / 2)), and the sum over a converges
@@ -375,8 +379,17 @@ Remarks.
    which I did not check.
 2. The even n not reached are exactly those with v_2(sigma(n')) < v_2(n) (up to the rare use of
    K with odd prime factors), for example n = 2^a, n = 4 p with p = 1 (mod 4), n = 2 * square.
-   Their number up to x is of order x / (log x)^(2/3); these need the certificates of the other
-   modules.
+   Their number up to x is about x / (log x)^(2/3) (the proof above gives the upper bound);
+   these need the certificates of the other modules. For them the natural certificate is the
+   under-merge of 2 (`under_merge` with l = 2, b = v_2(sigma(V)) < a, D = (2^(a+b+1) - 1)
+   sigma(K^2) sigma(V)): the size condition is automatic, and it applies whenever the odd part
+   R = K V satisfies (S1), (S2) of Part I and V is prime to 2^(a+b+1) - 1.
+5. Uniqueness of the family: for m = 2^c K_o p q (K_o made of odd primes of n, p and q free odd
+   primes) the divisibility m + n | sigma(m n) holds identically in p, q only if
+   m + n = 2^c K_o (p + 1)(q + 1), that is n = 2^c K_o (p + q + 1). As p + q + 1 is odd this
+   forces c = v_2(n), and then 2^c K_o | sigma(2^c K_o n) is needed. So the even n with
+   v_2(sigma(n')) < v_2(n) (and squarefree n') cannot be reached by a binary Goldbach family
+   of this kind; an even n / K would need an odd square w with s(w) = n / K.
 3. Numbers (`goldbach_witness.py 1000000`): the Goldbach witness exists for 93.47 % of n <= 10^6
    (92.26 % at 10^5, 90.12 % at 10^4): all odd n except the six listed, and all even n with an
    admissible K except 29 small ones; 65,254 even n have no admissible K. Witnesses re-verified
