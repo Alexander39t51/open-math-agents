@@ -137,3 +137,9 @@ module.
   183896, 187960, 196088, 232664, 241865, 244856, 248920, 269240, 281432), all 87658
   master-theorem cases re-verified as true witnesses. N = 1000000: 69 left, mostly 1016 q
   (the Mersenne block 8 * 127) and 524224 = 2^6 * 8191.
+- `DENSITY_ONE.md` (paper proof, not formalised): the conjecture holds for almost all n. The
+  number of n <= x without a witness is O(x log_4 x / log_3 x). Algebra: `saturated_merge`
+  (Master) with K = the part of n made of primes below (log log x)^(1 - eps); counting: Mertens,
+  Turan's variance bound, Siegel-Walfisz, Brun-Titchmarsh. `density_check.py N` measures how
+  often such a split works (60.8 % at 10^6: the convergence is very slow).
+
